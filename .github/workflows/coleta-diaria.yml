@@ -44,6 +44,7 @@ jobs:
         run: |
           git config user.name "robo-eventos"
           git config user.email "robo-eventos@users.noreply.github.com"
-          for f in perfis.csv dados.db eventos.csv eventos.xlsx; do [ -f "$f" ] && git add "$f"; done
+          for f in perfis.csv dados.db eventos.csv eventos.xlsx docs/index.html; do [ -f "$f" ] && git add "$f"; done
           git diff --cached --quiet || git commit -m "Atualização automática $(date +%F)"
+          git pull --rebase -X theirs origin main || true
           git push

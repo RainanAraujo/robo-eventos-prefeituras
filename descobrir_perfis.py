@@ -63,10 +63,17 @@ def links_do_site(cidade, uf):
             if h in NAO_PERFIS or h in achados:
                 continue
             achados.append(h)
-        # Prioriza @ com cara de prefeitura (evita perfil pessoal do prefeito ou da empresa do site).
-        achados.sort(key=lambda h: 0 if re.search(r"pref|^pm|gov|munic", h) else 1)
+        # Só fica @ com cara de prefeitura ou com o nome da cidade
+        # (evita perfil pessoal do prefeito ou da empresa que fez o site).
+        achados = [h for h in achados if parece_prefeitura(h, cidade)]
         return achados[:4]
     return []
+
+
+def parece_prefeitura(texto, cidade):
+    t = slug(texto or "")
+    nome = slug(cidade)
+    return bool(re.search(r"pref|^pm|gov|munic", t)) or (len(nome) >= 4 and nome in t)
 
 
 def padroes(cidade, uf):
@@ -114,6 +121,9 @@ def main():
                 salvar(linhas + [anteriores[k] for k in anteriores if k not in {(l["uf"], l["municipio"]) for l in linhas}])
                 raise SystemExit(f"{e}\nGere um token novo (README.md) e rode de novo; o progresso foi salvo.")
             if not dados:
+                continue
+            if not (parece_prefeitura(dados.get("username", h), cidade) or parece_prefeitura(dados.get("name", ""), cidade)):
+                print(f"   (ignorei @{h}: não parece perfil da prefeitura)")
                 continue
             ultimo = data_ultimo_post(dados)
             fonte = "semente" if h == (semente.get(chave) or {}).get("instagram", "").lower() else (

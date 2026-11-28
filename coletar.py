@@ -139,6 +139,15 @@ def montar_saida(db):
                        ia.get("local", ""), ia.get("tipo", ""), ia.get("atracoes", ""), termos, nota,
                        link, (leg or "")[:1500]])
 
+    try:
+        import site_publico
+        site_publico.gerar([{
+            "uf": l[0], "municipio": l[1], "instagram": l[2].lstrip("@"), "data": l[3], "evento": l[4],
+            "datas": l[5], "local": l[6], "tipo": l[7], "atracoes": l[8], "termos": l[9],
+            "link": l[11], "legenda": l[12]} for l in linhas])
+    except Exception as e:  # o site é um extra: se falhar, a planilha sai do mesmo jeito
+        print(f"Página pública não foi gerada: {e}")
+
     with open("eventos.csv", "w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f, delimiter=";")
         w.writerow(COLUNAS)
