@@ -29,7 +29,7 @@ CAMPOS = ["uf", "municipio", "instagram", "status", "ultimo_post", "seguidores",
 DIAS_ATIVO = 120
 # Modo revisar: tenta de novo, com muito mais variações de nome, as prefeituras "nao_encontrado" e "parado".
 REVISAR = os.getenv("REVISAR", "") == "1"
-MAX_EXTRAS = int(os.getenv("MAX_EXTRAS", "15"))
+MAX_EXTRAS = int(os.getenv("MAX_EXTRAS", "25"))
 NAO_PERFIS = {"p", "reel", "reels", "stories", "explore", "tv", "accounts", "share"}
 
 
@@ -129,17 +129,22 @@ def padroes_extras(cidade, uf):
     base_sc = "".join(p for p in base_pal if p not in CONECTIVOS)
 
     nomes = []
-    for n in (cheio, sem_conectivos, base, base_sc, base + "do" + sigla, base_sc + sigla,
-              base + sigla, base_sc + por_extenso, base + "do" + por_extenso):
+    # ordem pensada pelos casos reais: prefeituradeaxixa_, prefdeamapadoma, prefamarantemaranhao
+    for n in (cheio, base + "do" + sigla, base_sc + por_extenso, base_sc + sigla, sem_conectivos, base,
+              base + sigla, base + "do" + por_extenso, base_sc):
         if n and n not in nomes:
             nomes.append(n)
-    prefixos = ["pref", "prefde", "prefeitura", "prefeiturade", "pm", "pmde", "prefeituramunicipalde",
-                "prefeitura_", "prefeiturade_", "prefeitura.de."]
-    sufixos = ["", u, "oficial", "_" + u, "." + u]
+    principais = ["prefeiturade", "pref", "prefeitura", "prefde"]
     candidatos = []
-    for suf in sufixos:
-        for pre in prefixos:
-            for n in nomes:
+    for n in nomes:  # primeiro: prefixos comuns, sem nada no fim ou com "_" no fim
+        for suf in ("", "_"):
+            for pre in principais:
+                h = f"{pre}{n}{suf}"
+                if handle_valido(h) and h not in candidatos:
+                    candidatos.append(h)
+    for n in nomes:  # depois: formas mais raras
+        for pre in principais + ["pm", "pmde", "prefeituramunicipalde", "prefeitura_", "prefeiturade_", "_prefeiturade"]:
+            for suf in ("", "_", u, "oficial", "_" + u, "." + u, "_oficial"):
                 h = f"{pre}{n}{suf}"
                 if handle_valido(h) and h not in candidatos:
                     candidatos.append(h)
