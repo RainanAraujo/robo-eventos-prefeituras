@@ -16,6 +16,7 @@ import requests
 from comum import ErroAPI, TokenInvalido, checar_credenciais, perfil
 
 PERFIS = "perfis.csv"
+EXTRAS = "perfis_extras.csv"
 BANCO = "dados.db"
 POSTS_POR_PERFIL = int(os.getenv("POSTS_POR_PERFIL", "12"))
 DIAS_JANELA = int(os.getenv("DIAS_JANELA", "30"))      # posts publicados há até X dias entram na planilha
@@ -118,7 +119,22 @@ def abrir_banco():
 
 def ler_perfis():
     with open(PERFIS, newline="", encoding="utf-8") as f:
-        return [l for l in csv.DictReader(f) if l.get("instagram") and l.get("status") in ("ok", "manual", "parado")]
+        perfis = [l for l in csv.DictReader(f) if l.get("instagram") and l.get("status") in ("ok", "manual", "parado")]
+    # Perfis extras (secretarias de cultura, fundações, festivais...): uma linha por perfil, colunas uf,municipio,instagram.
+    # Ficam num arquivo à parte porque a descoberta regrava o perfis.csv com uma linha por município.
+    if os.path.exists(EXTRAS):
+        with open(EXTRAS, newline="", encoding="utf-8") as f:
+            for l in csv.DictReader(f):
+                ig = (l.get("instagram") or "").strip().lstrip("@")
+                if ig:
+                    perfis.append({"uf": (l.get("uf") or "").strip().upper(), "municipio": (l.get("municipio") or "").strip(),
+                                   "instagram": ig, "status": "extra"})
+    vistos, unicos = set(), []
+    for p in perfis:
+        if p["instagram"].lower() not in vistos:
+            vistos.add(p["instagram"].lower())
+            unicos.append(p)
+    return unicos
 
 
 # ---------------------------------------------------------------- planilha
