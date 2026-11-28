@@ -34,6 +34,16 @@
   .painel .botoes { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
   .painel button { font:inherit; padding:6px 12px; border:1px solid var(--linha); background:#fff; border-radius:8px; cursor:pointer; }
   .painel #token-salvar { background:var(--marca); color:#fff; border-color:var(--marca); }
+  .entrada { position:fixed; inset:0; z-index:20; background:var(--fundo); display:flex; align-items:center; justify-content:center; padding:16px; }
+  .entrada[hidden] { display:none; }
+  .cartao { background:#fff; border:1px solid var(--linha); border-radius:14px; padding:24px; width:100%; max-width:420px; box-shadow:0 8px 30px rgba(0,0,0,.08); }
+  .cartao h2 { margin:0 0 8px; font-size:20px; }
+  .cartao p { color:var(--suave); font-size:14px; margin:0 0 14px; }
+  .cartao input { width:100%; font:inherit; padding:10px 12px; border:1px solid var(--linha); border-radius:8px; margin-bottom:10px; }
+  .cartao #entrada-ok { width:100%; font:inherit; font-weight:600; padding:10px; border:0; border-radius:8px; background:var(--marca); color:#fff; cursor:pointer; }
+  .cartao #entrada-ok:disabled { opacity:.6; }
+  .cartao .erro { color:var(--nao); margin:10px 0 0; }
+  .cartao .sem { display:block; margin:14px auto 0; background:none; border:0; color:var(--suave); font:inherit; font-size:13px; text-decoration:underline; cursor:pointer; }
   .aviso { background:#e3f5e9; color:var(--sim); border-radius:8px; padding:8px 12px; margin:0 0 10px; font-size:14px; }
   .aviso.erro { background:#fde8e6; color:var(--nao); }
   main { padding:16px; }
@@ -63,9 +73,20 @@
 </style>
 </head>
 <body>
+<div class="entrada" id="entrada" hidden>
+  <form class="cartao" id="entrada-form">
+    <h2>Eventos das prefeituras · MA e PI</h2>
+    <p>Para entrar, cole a chave de acesso. Ela fica guardada neste aparelho e as suas marcações passam a ser
+       compartilhadas com a equipe.</p>
+    <input id="entrada-chave" type="password" placeholder="github_pat_..." autocomplete="off" required>
+    <button type="submit" id="entrada-ok">Entrar</button>
+    <p class="erro" id="entrada-erro" hidden></p>
+    <button type="button" class="sem" id="entrada-sem">Entrar sem chave (marcações só neste aparelho)</button>
+  </form>
+</div>
 <header><div class="caixa">
   <h1>Eventos anunciados pelas prefeituras do MA e do PI</h1>
-  <p class="sub">Posts do Instagram oficial das prefeituras que parecem anunciar eventos. Atualizado em 28/11/2026 às 20:27.</p>
+  <p class="sub">Posts do Instagram oficial das prefeituras que parecem anunciar eventos. Atualizado em 28/11/2026 às 20:28.</p>
   <div class="filtros">
     <input id="busca" type="search" placeholder="Buscar cidade, evento, atração, palavra…">
     <select id="uf"><option value="">MA e PI</option><option>MA</option><option>PI</option></select>
@@ -360,21 +381,45 @@ document.getElementById("token-remover").addEventListener("click", () => {
   token = ""; try { localStorage.removeItem(CHAVE_TOKEN); } catch (e) {}
   estadoNuvem("Sincronizar"); painel.hidden = true; avisar("Chave removida deste navegador.");
 });
-document.getElementById("token-salvar").addEventListener("click", async () => {
-  const t = document.getElementById("token").value.trim();
-  if (!t || t.startsWith("•")) return avisar("Cole a chave no campo.", true);
+async function usarChave(t) {
+  // devolve true se a chave tem acesso de escrita ao repositório
   token = t; estadoNuvem("verificando…");
   try {
     const r = await api("");
     const j = r.ok ? await r.json() : {};
     if (!r.ok || !(j.permissions && j.permissions.push)) throw 0;
     try { localStorage.setItem(CHAVE_TOKEN, token); } catch (e) {}
-    painel.hidden = true; avisar("Sincronização ligada. As marcações agora são salvas no repositório.");
-    sincronizar();
+    sincronizar(); setInterval(sincronizar, 60000);
+    return true;
   } catch (e) {
     token = ""; estadoNuvem("Sincronizar", "erro");
-    avisar("Essa chave não funcionou: ela precisa dar acesso de escrita (Contents: Read and write) a " + REPO + ".", true);
+    return false;
   }
+}
+const MSG_CHAVE_RUIM = "Essa chave não funcionou: ela precisa dar acesso de escrita (Contents: Read and write) a " + REPO + ".";
+document.getElementById("token-salvar").addEventListener("click", async () => {
+  const t = document.getElementById("token").value.trim();
+  if (!t || t.startsWith("•")) return avisar("Cole a chave no campo.", true);
+  if (await usarChave(t)) { painel.hidden = true; avisar("Sincronização ligada. As marcações agora são salvas no repositório."); }
+  else avisar(MSG_CHAVE_RUIM, true);
+});
+// tela de entrada: aparece quando o aparelho ainda não tem chave
+const entrada = document.getElementById("entrada");
+let semChave = false;
+try { semChave = sessionStorage.getItem("eventos-sem-chave") === "1"; } catch (e) {}
+if (!token && !semChave) entrada.hidden = false;
+document.getElementById("entrada-form").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const t = document.getElementById("entrada-chave").value.trim();
+  const bt = document.getElementById("entrada-ok"), erro = document.getElementById("entrada-erro");
+  bt.disabled = true; bt.textContent = "Verificando…"; erro.hidden = true;
+  if (await usarChave(t)) { entrada.hidden = true; avisar("Pronto! Suas marcações agora são compartilhadas com a equipe."); }
+  else { erro.textContent = MSG_CHAVE_RUIM; erro.hidden = false; }
+  bt.disabled = false; bt.textContent = "Entrar";
+});
+document.getElementById("entrada-sem").addEventListener("click", () => {
+  try { sessionStorage.setItem("eventos-sem-chave", "1"); } catch (e) {}
+  entrada.hidden = true;
 });
 if (token) {
   if (window.__chaveDoLink) avisar("Sincronização ligada neste aparelho. Suas marcações agora são salvas para todos.");
