@@ -44,7 +44,7 @@ TERMOS = {
         r"local:", r"data:", r"vem a[íi]", r"est[áa] chegando", r"prepare-se", r"anota a[íi]"],
     -3: [r"\bcelebrou\b", r"\baconteceu\b", r"\bfoi (lindo|linda|incr[íi]vel|um sucesso|um momento|marcad[oa])",
          r"\bregistros\b", r"confira (os|alguns|as) (registros|fotos|imagens|momentos)", r"\brealizad[oa]s?\b",
-         r"\bmarcou\b", r"\bencerrou\b", r"\bprestigiaram\b", r"\bagradece\b", r"obrigad[oa] a todos",
+         r"\bmarcou\b", r"\bencerr(ou|amos|aram)\b", r"\bfechamos\b", r"\bteve\b", r"\bprestigiaram\b", r"\bagradece\b", r"obrigad[oa] a todos",
          r"\bcelebramos\b", r"\brealizou\b", r"\bontem\b", r"no [úu]ltimo (s[áa]bado|domingo|fim de semana|final de semana|dia)",
          r"tiveram in[íi]cio", r"\bfoi dado\b", r"\bcontou com\b"],
     -2: [r"vacina", r"\bedital\b", r"confer[êe]ncia", r"inscri[çc][õo]es", r"processo seletivo", r"matr[íi]cula",
