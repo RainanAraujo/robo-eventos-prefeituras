@@ -19,23 +19,38 @@ PERFIS = "perfis.csv"
 EXTRAS = "perfis_extras.csv"
 BANCO = "dados.db"
 POSTS_POR_PERFIL = int(os.getenv("POSTS_POR_PERFIL", "12"))
+PULAR_HORAS = float(os.getenv("PULAR_HORAS", "12"))  # perfil lido há menos de X horas não é lido de novo
 DIAS_JANELA = int(os.getenv("DIAS_JANELA", "30"))      # posts publicados há até X dias entram na planilha
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
 MODELO_IA = os.getenv("MODELO_IA", "claude-haiku-5-5")
 
 # ---------------------------------------------------------------- filtro por palavras
-# peso 3: quase sempre é evento; peso 2: forte indício; peso 1: ajuda a confirmar
+# peso 3: quase sempre é evento; peso 2: forte indício; peso 1: ajuda a confirmar.
+# Pesos negativos: sinais de cobertura de algo que já passou ou de serviço público.
+DIAS_SEMANA = "".join(f"(?<!{d}{sep})" for d in ("segunda", "terça", "terca", "quarta", "quinta", "sexta")
+                      for sep in ("-", " "))
 TERMOS = {
-    3: [r"r[ée]veillon", r"carnaval", r"micareta", r"vaquejada", r"cavalgada", r"festejos?",
+    3: [r"r[ée]veillon", r"carnaval", r"micareta", r"vaquejada", r"cavalgada", r"festejos?\b",
         r"anivers[áa]rio da cidade", r"anivers[áa]rio de \d+ anos", r"\d+ anos de emancipa",
-        r"festival", r"shows?\b", r"atra[çc][õo]es", r"arrai[áa]l", r"s[ãa]o jo[ãa]o", r"festa junina",
-        r"natal (de luz|iluminado|encantado|m[áa]gico)", r"vesperata", r"exposi[çc][ãa]o agropecu", r"expo\w+"],
-    2: [r"programa[çc][ãa]o", r"\bfesta\b", r"palco", r"ao vivo", r"banda", r"cantor(a)?", r"forr[óo]",
-        r"apresenta[çc][õo]es", r"open\s?air", r"feira", r"corrida", r"campeonato", r"torneio",
-        r"encontro de", r"semana (da|do|de)", r"jogos (escolares|municipais)", r"gincana", r"desfile",
-        r"prociss[ãa]o", r"novena", r"padroeir[oa]", r"concurso de", r"rainha", r"\bmiss\b"],
-    1: [r"evento", r"venha", r"participe", r"prestigie", r"convida", r"n[ãa]o perca", r"pra[çc]a",
-        r"gratuit[oa]", r"a partir das", r"\b\d{1,2}h\b", r"\b\d{1,2}:\d{2}\b", r"local:", r"data:"],
+        r"festival", r"\bshows?\b", r"atra[çc][õo]es", r"arrai[áa]l", r"festa junina", r"festejo junino",
+        r"festa de s[ãa]o jo[ãa]o", r"natal (de luz|iluminado|encantado|m[áa]gico)", r"vesperata",
+        r"exposi[çc][ãa]o agropecu", r"\bexpo[a-z]+"],
+    2: [r"\bfesta\b", r"palco", r"ao vivo", r"\bbanda\b", r"\bcantor(a)?\b", r"forr[óo]", r"\bdj\b",
+        r"open\s?air", DIAS_SEMANA + r"\bfeira\b(?! (livre|de sa[úu]de|de ci[êe]ncias|interdisciplinar|do conhecimento))",
+        r"\bcorrida\b", r"campeonato", r"torneio", r"jogos (escolares|municipais)", r"desfile",
+        r"prociss[ãa]o", r"novena", r"padroeir[oa]", r"\brainha\b", r"\bmiss\b", r"\bnatal\b", r"cantata"],
+    1: [r"programa[çc][ãa]o", r"apresenta[çc][õo]es", r"evento", r"venha", r"participe", r"prestigie",
+        r"n[ãa]o perca", r"pra[çc]a", r"gratuit[oa]", r"a partir das", r"\b\d{1,2}h\b", r"\b\d{1,2}:\d{2}\b",
+        r"local:", r"data:", r"vem a[íi]", r"est[áa] chegando", r"prepare-se", r"anota a[íi]"],
+    -3: [r"\bcelebrou\b", r"\baconteceu\b", r"\bfoi (lindo|linda|incr[íi]vel|um sucesso|um momento|marcad[oa])",
+         r"\bregistros\b", r"confira (os|alguns|as) (registros|fotos|imagens|momentos)", r"\brealizad[oa]s?\b",
+         r"\bmarcou\b", r"\bencerrou\b", r"\bprestigiaram\b", r"\bagradece\b", r"obrigad[oa] a todos",
+         r"\bcelebramos\b", r"\brealizou\b", r"\bontem\b", r"no [úu]ltimo (s[áa]bado|domingo|fim de semana|final de semana|dia)",
+         r"tiveram in[íi]cio", r"\bfoi dado\b", r"\bcontou com\b"],
+    -2: [r"vacina", r"\bedital\b", r"confer[êe]ncia", r"inscri[çc][õo]es", r"processo seletivo", r"matr[íi]cula",
+         r"concurso p[úu]blico", r"novembro azul", r"outubro rosa", r"\bubs\b", r"licita", r"\biptu\b",
+         r"transporte (gratuito|escolar)", r"\bobra(s)?\b", r"pavimenta", r"audi[êe]ncia p[úu]blica", r"capacita[çc]",
+         r"\bcurso\b"],
 }
 TERMOS_RX = [(peso, re.compile(t, re.I)) for peso, lista in TERMOS.items() for t in lista]
 NOTA_MINIMA = int(os.getenv("NOTA_MINIMA", "4"))       # daqui pra cima: "provável evento"
@@ -50,14 +65,17 @@ DATAS_RX = [
 ]
 
 
-def avaliar(legenda: str):
-    nota, achados = 0, []
+def avaliar(legenda: str, municipio: str = ""):
+    # tira o nome da própria cidade (ex.: "São João dos Patos") para não confundir com as palavras-chave
+    texto = re.sub(re.escape(municipio), " ", legenda, flags=re.I) if municipio else legenda
+    nota, achados, forte = 0, [], False
     for peso, rx in TERMOS_RX:
-        m = rx.search(legenda)
+        m = rx.search(texto)
         if m:
             nota += peso
             if peso >= 2:
-                achados.append(m.group(0).lower())
+                achados.append(m.group(0).strip(" -").lower())
+                forte = True
     datas = []
     for rx in DATAS_RX:
         for m in rx.finditer(legenda):
@@ -66,6 +84,8 @@ def avaliar(legenda: str):
                 datas.append(d)
     if datas:
         nota += 1
+    if not forte:  # sem nenhuma palavra forte, no máximo "duvidoso"
+        nota = min(nota, NOTA_MINIMA - 1)
     return nota, sorted(set(achados)), datas[:5]
 
 
@@ -113,6 +133,7 @@ def abrir_banco():
         link TEXT PRIMARY KEY, uf TEXT, municipio TEXT, instagram TEXT, timestamp TEXT,
         tipo_midia TEXT, legenda TEXT, nota INTEGER, termos TEXT, datas TEXT, ia TEXT,
         coletado_em TEXT)""")
+    db.execute("CREATE TABLE IF NOT EXISTS lidos (instagram TEXT PRIMARY KEY, lido_em TEXT)")
     db.execute("CREATE TABLE IF NOT EXISTS execucoes (inicio TEXT, fim TEXT, perfis INTEGER, novos INTEGER, erros INTEGER)")
     return db
 
@@ -142,7 +163,17 @@ COLUNAS = ["UF", "Município", "Instagram", "Publicado em", "Evento (IA)", "Data
            "Tipo (IA)", "Atrações (IA)", "Palavras-chave", "Nota", "Link do post", "Legenda"]
 
 
+def reavaliar(db):
+    """Aplica o filtro atual a todos os posts já guardados (assim, ajustes no filtro valem para o histórico)."""
+    for link, mun, leg in db.execute("SELECT link, municipio, legenda FROM posts").fetchall():
+        nota, termos, datas = avaliar(leg or "", mun or "")
+        db.execute("UPDATE posts SET nota = ?, termos = ?, datas = ? WHERE link = ?",
+                   (nota, ", ".join(termos), " | ".join(datas), link))
+    db.commit()
+
+
 def montar_saida(db):
+    reavaliar(db)
     desde = (datetime.now(timezone.utc) - timedelta(days=DIAS_JANELA)).isoformat()
     linhas = []
     for (link, uf, mun, ig, ts, leg, nota, termos, datas, ia) in db.execute(
@@ -223,7 +254,16 @@ def main():
     print(f"{len(perfis)} perfis para ler")
     novos = erros = 0
 
+    corte = (datetime.now() - timedelta(hours=PULAR_HORAS)).isoformat(timespec="seconds")
+    recentes = {r[0] for r in db.execute("SELECT instagram FROM lidos WHERE lido_em >= ?", (corte,))}
+    # perfis lidos numa rodada anterior (antes de existir a tabela "lidos")
+    recentes |= {r[0] for r in db.execute("SELECT DISTINCT instagram FROM posts WHERE coletado_em >= ?", (corte,))}
+    if recentes:
+        print(f"{len(recentes)} perfis já lidos nas últimas {PULAR_HORAS:.0f} h serão pulados")
+
     for i, p in enumerate(perfis, 1):
+        if p["instagram"] in recentes:
+            continue
         try:
             dados = perfil(p["instagram"], n_posts=POSTS_POR_PERFIL)
         except TokenInvalido as e:
@@ -244,7 +284,7 @@ def main():
             if not link or db.execute("SELECT 1 FROM posts WHERE link = ?", (link,)).fetchone():
                 continue
             legenda = m.get("caption") or ""
-            nota, termos, datas = avaliar(legenda)
+            nota, termos, datas = avaliar(legenda, p["municipio"])
             post = {"uf": p["uf"], "municipio": p["municipio"], "timestamp": m.get("timestamp", ""), "legenda": legenda}
             ia = ler_com_ia(post) if nota >= NOTA_MINIMA else None
             db.execute("INSERT INTO posts VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", (
@@ -252,6 +292,7 @@ def main():
                 legenda, nota, ", ".join(termos), " | ".join(datas), json.dumps(ia, ensure_ascii=False) if ia else None,
                 datetime.now().isoformat(timespec="seconds")))
             n_novos += 1
+        db.execute("INSERT OR REPLACE INTO lidos VALUES (?, ?)", (p["instagram"], datetime.now().isoformat(timespec="seconds")))
         db.commit()
         novos += n_novos
         print(f"[{i}/{len(perfis)}] {p['municipio']}/{p['uf']}: {n_novos} posts novos")

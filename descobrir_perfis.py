@@ -29,7 +29,7 @@ CAMPOS = ["uf", "municipio", "instagram", "status", "ultimo_post", "seguidores",
 DIAS_ATIVO = 120
 # Modo revisar: tenta de novo, com muito mais variações de nome, as prefeituras "nao_encontrado" e "parado".
 REVISAR = os.getenv("REVISAR", "") == "1"
-MAX_EXTRAS = int(os.getenv("MAX_EXTRAS", "40"))
+MAX_EXTRAS = int(os.getenv("MAX_EXTRAS", "15"))
 NAO_PERFIS = {"p", "reel", "reels", "stories", "explore", "tv", "accounts", "share"}
 
 

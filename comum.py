@@ -13,8 +13,9 @@ IG_USER_ID = os.getenv("IG_USER_ID", "").strip()
 IG_TOKEN = os.getenv("IG_TOKEN", "").strip()
 GRAPH = f"https://graph.facebook.com/{API_VERSION}"
 
-# Pausa mínima entre chamadas à API (segundos). Aumente se a Meta reclamar de limite.
-INTERVALO = float(os.getenv("INTERVALO_SEGUNDOS", "8"))
+# Pausa mínima entre chamadas à API (segundos). A Meta permite cerca de 200 consultas por hora por conta;
+# 20 s dá umas 180 por hora, logo abaixo do limite.
+INTERVALO = float(os.getenv("INTERVALO_SEGUNDOS", "20"))
 
 UF_CODIGO = {"MA": 21, "PI": 22}
 
@@ -71,6 +72,20 @@ def _uso_percentual(resp) -> float:
     return maior
 
 
+def _minutos_para_liberar(resp) -> int:
+    """A Meta informa em quantos minutos o acesso volta (estimated_time_to_regain_access)."""
+    maior = 0
+    bruto = resp.headers.get("x-business-use-case-usage")
+    if bruto:
+        try:
+            for lista in json.loads(bruto).values():
+                for item in lista:
+                    maior = max(maior, int(item.get("estimated_time_to_regain_access") or 0))
+        except (ValueError, AttributeError, TypeError):
+            pass
+    return maior
+
+
 _ultima_chamada = 0.0
 _avisou_erro_100 = False
 
@@ -109,9 +124,11 @@ def perfil(username: str, n_posts: int = 12):
             continue
 
         uso = _uso_percentual(r)
-        if uso >= 85:
-            print(f"   uso da API em {uso:.0f}%: pausando 15 min para não estourar o limite")
-            time.sleep(900)
+        if uso >= 95:
+            print(f"   uso da API em {uso:.0f}%: pausando 5 min")
+            time.sleep(300)
+        elif uso >= 85:
+            time.sleep(INTERVALO)  # perto do limite: dobra o intervalo desta vez
 
         if r.ok:
             dados = r.json().get("business_discovery")
@@ -129,7 +146,7 @@ def perfil(username: str, n_posts: int = 12):
         if codigo == 190:
             raise TokenInvalido(f"Token expirado ou inválido: {msg}")
         if codigo in (4, 17, 32, 613, 80002) or r.status_code == 429:
-            pausa = 900 * (tentativa + 1)
+            pausa = max(_minutos_para_liberar(r) * 60, 300) + 60
             print(f"   limite de chamadas atingido (código {codigo}); pausando {pausa // 60} min")
             time.sleep(pausa)
             continue

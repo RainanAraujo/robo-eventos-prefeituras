@@ -30,7 +30,6 @@ jobs:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          INTERVALO_SEGUNDOS: "4"
           PYTHONUNBUFFERED: "1"
         run: |
           if [ "${{ github.event.inputs.tarefa }}" = "descobrir_perfis" ]; then
