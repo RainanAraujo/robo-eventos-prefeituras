@@ -8,8 +8,8 @@ MA,Altamira do Maranhão,,nao_encontrado,,,,2026-11-28
 MA,Alto Alegre do Maranhão,,nao_encontrado,,,,2026-11-28
 MA,Alto Alegre do Pindaré,,nao_encontrado,,,,2026-11-28
 MA,Alto Parnaíba,prefeituradealtoparnaibama,ok,2026-11-10,8221,padrao,2026-11-28
-MA,Amapá do Maranhão,,nao_encontrado,,,,2026-11-28
-MA,Amarante do Maranhão,,nao_encontrado,,,,2026-11-28
+MA,Amapá do Maranhão,prefdeamapadoma,manual,,,usuario,2026-11-28
+MA,Amarante do Maranhão,prefamarantemaranhao,manual,,,usuario,2026-11-28
 MA,Anajatuba,prefeituradeanajatuba.ma,ok,2026-11-27,14256,site,2026-11-28
 MA,Anapurus,prefeituradeanapurusma,ok,2026-11-27,18446,padrao,2026-11-28
 MA,Apicum-Açu,,nao_encontrado,,,,2026-11-28
@@ -28,7 +28,7 @@ MA,Barra do Corda,prefeiturabarradocorda,ok,2026-11-21,35262,semente,2026-11-28
 MA,Barreirinhas,prefeituradebarreirinhas,ok,2026-11-28,58163,semente,2026-11-28
 MA,Belágua,prefeituradebelagua,ok,2026-11-27,8005,padrao,2026-11-28
 MA,Bela Vista do Maranhão,,nao_encontrado,,,,2026-11-28
-MA,Benedito Leite,prefeituradebeneditoleite,parado,2025-01-01,1738,padrao,2026-11-28
+MA,Benedito Leite,prefeiturabeneditoleite,manual,,,usuario,2026-11-28
 MA,Bequimão,prefeituradebequimao,ok,2026-11-27,11398,padrao,2026-11-28
 MA,Bernardo do Mearim,prefeituradebernardodomearim,ok,2026-11-26,916,padrao,2026-11-28
 MA,Boa Vista do Gurupi,prefeitura_de_boavistadogurupi,ok,2026-11-23,7407,site,2026-11-28
