@@ -91,6 +91,27 @@ CONECTIVOS = {"do", "da", "de", "dos", "das", "e"}
 ESTADO = {"MA": ("maranhao", "ma"), "PI": ("piaui", "pi")}
 
 
+def precisa_confirmar_estado(h, cidade, uf):
+    """@ feito só com o 'nome curto' (ex.: prefeituradeitinga para Itinga do Maranhão) pode ser de outra cidade
+    com o mesmo nome em outro estado."""
+    t = slug(h)
+    por_extenso, sigla = ESTADO[uf]
+    palavras = [slug(p) for p in re.split(r"[\s\-']+", cidade) if slug(p)]
+    cheio = "".join(palavras)
+    sem_conectivos = "".join(p for p in palavras if p not in CONECTIVOS)
+    if cheio in t or sem_conectivos in t or por_extenso in t or t.endswith(sigla):
+        return False
+    return True
+
+
+def menciona_estado(dados, uf):
+    por_extenso, sigla = ESTADO[uf]
+    texto = " ".join([dados.get("name") or "", dados.get("biography") or ""])
+    norm = slug(texto.replace(" ", "_"))  # sem acentos, sem espaços
+    bruto = texto.lower()
+    return por_extenso in norm or re.search(rf"(^|[\s\-/–(,]){sigla}($|[\s.,)/!])", bruto) is not None
+
+
 def padroes_extras(cidade, uf):
     """Variações mais raras, usadas no modo revisar (ex.: prefamarantemaranhao, prefdeamapadoma)."""
     u = uf.lower()
@@ -179,6 +200,9 @@ def main():
                 continue
             if not (parece_prefeitura(dados.get("username", h), cidade) or parece_prefeitura(dados.get("name", ""), cidade)):
                 print(f"   (ignorei @{h}: não parece perfil da prefeitura)")
+                continue
+            if precisa_confirmar_estado(h, cidade, uf) and not menciona_estado(dados, uf):
+                print(f"   (ignorei @{h}: o perfil não menciona {ESTADO[uf][0]}; pode ser de outro estado)")
                 continue
             ultimo = data_ultimo_post(dados)
             fonte = "semente" if h == (semente.get(chave) or {}).get("instagram", "").lower() else (

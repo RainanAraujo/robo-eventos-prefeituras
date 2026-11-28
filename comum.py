@@ -103,7 +103,7 @@ def perfil(username: str, n_posts: int = 12):
 
     campos = (
         f"business_discovery.username({username})"
-        "{username,name,followers_count,media_count,"
+        "{username,name,biography,followers_count,media_count,"
         f"media.limit({n_posts}){{caption,timestamp,permalink,media_type}}}}"
     )
 
