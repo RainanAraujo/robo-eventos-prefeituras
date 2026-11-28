@@ -53,7 +53,6 @@ PAGINA = r"""<!DOCTYPE html>
   .cartao #entrada-ok { width:100%; font:inherit; font-weight:600; padding:10px; border:0; border-radius:8px; background:var(--marca); color:#fff; cursor:pointer; }
   .cartao #entrada-ok:disabled { opacity:.6; }
   .cartao .erro { color:var(--nao); margin:10px 0 0; }
-  .cartao .sem { display:block; margin:14px auto 0; background:none; border:0; color:var(--suave); font:inherit; font-size:13px; text-decoration:underline; cursor:pointer; }
   .aviso { background:#e3f5e9; color:var(--sim); border-radius:8px; padding:8px 12px; margin:0 0 10px; font-size:14px; }
   .aviso.erro { background:#fde8e6; color:var(--nao); }
   main { padding:16px; }
@@ -91,7 +90,6 @@ PAGINA = r"""<!DOCTYPE html>
     <input id="entrada-chave" type="password" placeholder="github_pat_..." autocomplete="off" required>
     <button type="submit" id="entrada-ok">Entrar</button>
     <p class="erro" id="entrada-erro" hidden></p>
-    <button type="button" class="sem" id="entrada-sem">Entrar sem chave (marcações só neste aparelho)</button>
   </form>
 </div>
 <header><div class="caixa">
@@ -127,7 +125,7 @@ PAGINA = r"""<!DOCTYPE html>
   <div id="lista"></div>
 </main>
 <footer>Lista gerada automaticamente a partir das legendas dos posts. Confirme datas e detalhes no post original.<br>
-Sem a chave de acesso (☁), as marcações ficam salvas só neste navegador.</footer>
+As marcações são compartilhadas com toda a equipe.</footer>
 <script>
 const EVENTOS = __DADOS__;
 const CHAVE = "eventos-prefeituras-marcacoes";
@@ -308,7 +306,7 @@ document.getElementById("nuvem").addEventListener("click", () => {
 document.getElementById("painel-fechar").addEventListener("click", () => { painel.hidden = true; });
 document.getElementById("token-remover").addEventListener("click", () => {
   token = ""; try { localStorage.removeItem(CHAVE_TOKEN); } catch (e) {}
-  estadoNuvem("Sincronizar"); painel.hidden = true; avisar("Chave removida deste navegador.");
+  estadoNuvem("Sincronizar"); painel.hidden = true; entrada.hidden = false;
 });
 async function usarChave(t) {
   // devolve true se a chave tem acesso de escrita ao repositório
@@ -334,9 +332,7 @@ document.getElementById("token-salvar").addEventListener("click", async () => {
 });
 // tela de entrada: aparece quando o aparelho ainda não tem chave
 const entrada = document.getElementById("entrada");
-let semChave = false;
-try { semChave = sessionStorage.getItem("eventos-sem-chave") === "1"; } catch (e) {}
-if (!token && !semChave) entrada.hidden = false;
+if (!token) entrada.hidden = false;
 document.getElementById("entrada-form").addEventListener("submit", async ev => {
   ev.preventDefault();
   const t = document.getElementById("entrada-chave").value.trim();
@@ -346,10 +342,7 @@ document.getElementById("entrada-form").addEventListener("submit", async ev => {
   else { erro.textContent = MSG_CHAVE_RUIM; erro.hidden = false; }
   bt.disabled = false; bt.textContent = "Entrar";
 });
-document.getElementById("entrada-sem").addEventListener("click", () => {
-  try { sessionStorage.setItem("eventos-sem-chave", "1"); } catch (e) {}
-  entrada.hidden = true;
-});
+
 if (token) {
   if (window.__chaveDoLink) avisar("Sincronização ligada neste aparelho. Suas marcações agora são salvas para todos.");
   sincronizar(); setInterval(sincronizar, 60000);
