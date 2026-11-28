@@ -47,7 +47,7 @@ MA,Cajari,prefeituracajari,ok,2026-11-28,16119,padrao,2026-11-28
 MA,Campestre do Maranhão,prefeituracampestre,ok,2026-11-27,12624,site,2026-11-28
 MA,Cândido Mendes,,nao_encontrado,,,revisao,2026-11-28
 MA,Cantanhede,cantanhedepref,ok,2026-11-27,19807,site,2026-11-28
-MA,Capinzal do Norte,,nao_encontrado,,,revisao,2026-11-28
+MA,Capinzal do Norte,prefeituracapinzaldonorte_,manual,,,usuario,2026-11-28
 MA,Carolina,prefeituradecarolina,ok,2026-11-27,17888,padrao,2026-11-28
 MA,Carutapera,prefeituradecarutapera_,ok,2026-11-27,15923,site,2026-11-28
 MA,Caxias,prefeituradecaxias,ok,2026-11-27,113193,semente,2026-11-28
@@ -136,7 +136,7 @@ MA,Passagem Franca,prefeituradepassagemfranca,ok,2026-11-24,16562,padrao,2026-11
 MA,Pastos Bons,prefeituradepastosbons,ok,2026-11-20,10344,padrao,2026-11-28
 MA,Paulino Neves,prefeiturapaulinoneves,parado,2020-12-31,2361,revisao,2026-11-28
 MA,Paulo Ramos,prefeituradepauloramosma,ok,2026-11-27,15264,padrao,2026-11-28
-MA,Pedreiras,,nao_encontrado,,,revisao,2026-11-28
+MA,Pedreiras,prefeituradepedreiras_oficial,manual,,,usuario,2026-11-28
 MA,Pedro do Rosário,prefeituradepedrodorosario,ok,2026-11-26,3500,padrao,2026-11-28
 MA,Penalva,prefeituradepenalva,ok,2026-11-23,18902,padrao,2026-11-28
 MA,Peri Mirim,prefeituraperimirim,ok,2026-11-20,3210,padrao,2026-11-28
@@ -148,7 +148,7 @@ MA,Pirapemas,prefeitura.pirapemas,ok,2026-11-27,12319,padrao,2026-11-28
 MA,Poção de Pedras,prefeiturapocaodepedras,ok,2026-11-26,9497,padrao,2026-11-28
 MA,Porto Franco,prefeituraportofranco,ok,2026-11-27,26999,padrao,2026-11-28
 MA,Porto Rico do Maranhão,prefeituradeportoricoma,ok,2026-11-27,11641,revisao,2026-11-28
-MA,Presidente Dutra,,nao_encontrado,,,revisao,2026-11-28
+MA,Presidente Dutra,presdutrama,manual,,,usuario,2026-11-28
 MA,Presidente Juscelino,prefeiturapresidentejuscelino,ok,2026-11-27,8866,padrao,2026-11-28
 MA,Presidente Médici,prefeiturapresidentemedici,parado,2026-01-22,5312,revisao,2026-11-28
 MA,Presidente Sarney,prefpresidentesarney,ok,2026-11-27,10344,padrao,2026-11-28
@@ -366,8 +366,8 @@ PI,Palmeira do Piauí,prefeituradepalmeiradopi,ok,2026-11-19,6280,site,2026-11-2
 PI,Palmeirais,prefeituradepalmeirais.pi,ok,2026-11-27,10029,site,2026-11-28
 PI,Paquetá,paquetaoficial,ok,2026-11-27,3878,site,2026-11-28
 PI,Parnaguá,,nao_encontrado,,,,2026-11-28
-PI,Parnaíba,,nao_encontrado,,,,2026-11-28
-PI,Passagem Franca do Piauí,,nao_encontrado,,,,2026-11-28
+PI,Parnaíba,prefeituradeparnaiba_,manual,,,usuario,2026-11-28
+PI,Passagem Franca do Piauí,prefeiturapassagemfranca,manual,,,usuario,2026-11-28
 PI,Patos do Piauí,prefeituradepatosdopiaui,ok,2026-11-27,7600,padrao,2026-11-28
 PI,Pau D'Arco do Piauí,prefeituradepaudarcodopiaui,ok,2026-11-28,3522,padrao,2026-11-28
 PI,Paulistana,prefeituradepaulistana,ok,2026-11-26,14076,padrao,2026-11-28
