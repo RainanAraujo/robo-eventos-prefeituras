@@ -39,6 +39,14 @@ PAGINA = r"""<!DOCTYPE html>
   .menu .itens button { display:block; width:100%; text-align:left; font:inherit; padding:8px 10px; border:0; background:none; border-radius:6px; cursor:pointer; }
   .menu .itens button:hover { background:var(--fundo); }
   .menu .itens button:disabled { opacity:.4; cursor:default; }
+  #nuvem { font:inherit; padding:8px 12px; border:1px solid var(--linha); background:#fff; border-radius:8px; cursor:pointer; }
+  #nuvem.ok { border-color:var(--sim); color:var(--sim); } #nuvem.erro { border-color:var(--nao); color:var(--nao); }
+  .painel { background:#fff; border:1px solid var(--linha); border-radius:10px; padding:14px 16px; margin:0 0 12px; font-size:14px; }
+  .painel p { color:var(--suave); margin:6px 0 10px; }
+  .painel input { width:100%; font:inherit; padding:8px 10px; border:1px solid var(--linha); border-radius:8px; }
+  .painel .botoes { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .painel button { font:inherit; padding:6px 12px; border:1px solid var(--linha); background:#fff; border-radius:8px; cursor:pointer; }
+  .painel #token-salvar { background:var(--marca); color:#fff; border-color:var(--marca); }
   .aviso { background:#e3f5e9; color:var(--sim); border-radius:8px; padding:8px 12px; margin:0 0 10px; font-size:14px; }
   .aviso.erro { background:#fde8e6; color:var(--nao); }
   main { padding:16px; }
@@ -82,6 +90,7 @@ PAGINA = r"""<!DOCTYPE html>
         <button id="rel-eventos" type="button">Marcados como evento (.csv)</button>
       </div>
     </details>
+    <button id="nuvem" type="button">☁ Sincronizar</button>
     <button id="exportar" type="button">⬇ Exportar marcações</button>
     <button id="importar" type="button">⬆ Importar marcações</button>
     <input id="arquivo" type="file" accept=".json,application/json,.csv,text/csv" hidden>
@@ -89,32 +98,109 @@ PAGINA = r"""<!DOCTYPE html>
   </div>
 </div></header>
 <main class="caixa">
+  <div class="painel" id="painel" hidden>
+    <strong>Sincronizar marcações entre aparelhos</strong>
+    <p>Cole a chave de acesso do GitHub (fine-grained token deste repositório). Ela fica guardada só neste navegador,
+       e as marcações passam a ser salvas no repositório, em <code>marcacoes.json</code> (ramo <code>marcacoes</code>).</p>
+    <input id="token" type="password" placeholder="github_pat_..." autocomplete="off">
+    <div class="botoes"><button id="token-salvar" type="button">Salvar chave</button>
+      <button id="token-remover" type="button">Remover chave</button>
+      <button id="painel-fechar" type="button">Fechar</button></div>
+  </div>
   <p class="aviso" id="aviso" hidden></p>
   <p class="contagem" id="contagem"></p>
   <div id="lista"></div>
 </main>
 <footer>Lista gerada automaticamente a partir das legendas dos posts. Confirme datas e detalhes no post original.<br>
-Suas marcações ("é evento" / "não é") ficam salvas só neste navegador. Use "Exportar" e "Importar" para levá-las a outro aparelho.</footer>
+Sem a sincronização (☁), as marcações ficam salvas só neste navegador; "Exportar" e "Importar" levam a outro aparelho.</footer>
 <script>
 const EVENTOS = __DADOS__;
 const CHAVE = "eventos-prefeituras-marcacoes";
 let marcas = {};
 try { marcas = JSON.parse(localStorage.getItem(CHAVE) || "{}"); } catch (e) { marcas = {}; }
+for (const [l, m] of Object.entries(marcas)) if (typeof m === "string") marcas[l] = { v: m, ts: 0 };
+const ativas = () => Object.entries(marcas).filter(([, m]) => m && m.v);
 function guardar() { try { localStorage.setItem(CHAVE, JSON.stringify(marcas)); } catch (e) {} }
 const fmt = d => { const [a,m,dd] = d.split("-"); return dd + "/" + m + "/" + a; };
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const semAcento = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const val = id => document.getElementById(id).value;
 
-const marcaDe = link => { const m = marcas[link]; return m ? (typeof m === "string" ? m : m.v) : undefined; };
+const marcaDe = link => { const m = marcas[link]; return (m && m.v) || undefined; };
 function marcar(i, valor) {
   const e = EVENTOS[i];
-  if (marcaDe(e.link) === valor) delete marcas[e.link];
-  else marcas[e.link] = { v: valor, quando: new Date().toLocaleString("pt-BR"), uf: e.uf, municipio: e.municipio,
-    instagram: e.instagram, data: e.data, nota: e.nota, termos: e.termos, datas: e.datas,
+  if (marcaDe(e.link) === valor) marcas[e.link] = { v: "", ts: Date.now() };  // desmarcado (também sincroniza)
+  else marcas[e.link] = { v: valor, ts: Date.now(), quando: new Date().toLocaleString("pt-BR"), uf: e.uf,
+    municipio: e.municipio, instagram: e.instagram, data: e.data, nota: e.nota, termos: e.termos, datas: e.datas,
     provavel: e.provavel, legenda: (e.legenda || "").slice(0, 1500) };
   guardar();
   desenhar();
+  agendarSync();
+}
+
+// ---------- sincronização com o repositório (marcacoes.json no ramo "marcacoes")
+const REPO = "__REPO__", RAMO = "marcacoes", ARQ = "marcacoes.json", CHAVE_TOKEN = "eventos-prefeituras-token";
+let token = "";
+try { token = localStorage.getItem(CHAVE_TOKEN) || ""; } catch (e) {}
+// link de acesso: .../#chave=XXXX  -> guarda a chave neste navegador e tira ela da barra de endereço
+(function () {
+  const m = location.hash.match(/(?:^#|&)chave=([^&]+)/);
+  if (!m) return;
+  token = decodeURIComponent(m[1]).trim();
+  try { localStorage.setItem(CHAVE_TOKEN, token); } catch (e) {}
+  history.replaceState(null, "", location.pathname + location.search);
+  window.__chaveDoLink = true;
+})();
+const api = (caminho, opc = {}) => fetch("https://api.github.com/repos/" + REPO + caminho, { ...opc, cache: "no-store",
+  headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", ...(opc.headers || {}) } });
+const b64dec = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, "")), c => c.charCodeAt(0)));
+const b64enc = s => { let bin = ""; new TextEncoder().encode(s).forEach(x => bin += String.fromCharCode(x)); return btoa(bin); };
+function estadoNuvem(txt, classe) {
+  const b = document.getElementById("nuvem");
+  b.textContent = "☁ " + txt; b.className = classe || "";
+}
+function mesclar(remotas) {
+  let mudou = false;
+  for (const [l, m] of Object.entries(remotas || {})) {
+    const loc = marcas[l];
+    if (m && (!loc || (m.ts || 0) > (loc.ts || 0))) { marcas[l] = m; mudou = true; }
+  }
+  return mudou;
+}
+async function lerRemoto() {
+  const r = await api("/contents/" + ARQ + "?ref=" + RAMO);
+  if (r.status === 404) return { sha: null, dados: {} };
+  if (!r.ok) throw r.status;
+  const j = await r.json();
+  return { sha: j.sha, dados: (JSON.parse(b64dec(j.content)) || {}).marcacoes || {} };
+}
+let sincronizando = false, pendente = false, relogio = null;
+function agendarSync() { if (!token) return; clearTimeout(relogio); relogio = setTimeout(sincronizar, 1500); }
+async function sincronizar() {
+  if (!token) return;
+  if (sincronizando) { pendente = true; return; }
+  sincronizando = true; estadoNuvem("salvando…");
+  try {
+    for (let tentativa = 0; tentativa < 4; tentativa++) {
+      const { sha, dados } = await lerRemoto();
+      if (mesclar(dados)) { guardar(); desenhar(); }
+      const falta = Object.entries(marcas).some(([l, m]) => !dados[l] || (m.ts || 0) > (dados[l].ts || 0));
+      if (!falta) { estadoNuvem("sincronizado", "ok"); return; }
+      const corpo = { message: "Marcações do site", branch: RAMO,
+        content: b64enc(JSON.stringify({ atualizado_em: new Date().toISOString(), marcacoes: marcas })) };
+      if (sha) corpo.sha = sha;
+      const r = await api("/contents/" + ARQ, { method: "PUT", body: JSON.stringify(corpo) });
+      if (r.ok) { estadoNuvem("sincronizado", "ok"); return; }
+      if (r.status === 401 || r.status === 403) throw "chave";
+      if (r.status !== 409 && r.status !== 422) throw r.status;  // 409/422: alguém salvou antes; tenta de novo
+    }
+    throw "conflito";
+  } catch (e) {
+    estadoNuvem(e === "chave" || e === 401 || e === 403 ? "chave inválida" : "erro ao salvar", "erro");
+  } finally {
+    sincronizando = false;
+    if (pendente) { pendente = false; agendarSync(); }
+  }
 }
 function lerCSV(texto) {
   // CSV separado por ";" ou ",", com campos entre aspas ("" dentro = aspas)
@@ -177,7 +263,7 @@ function aplicarLinhas(cabecalho, corpo) {
     if (antes === v) continue;
     if (antes) trocadas++; else novas++;
     const e = EVENTOS.find(x => x.link === link) || {};
-    marcas[link] = { v, quando: pega(l, "marcado_em") || new Date().toLocaleString("pt-BR"),
+    marcas[link] = { v, ts: Date.now(), quando: pega(l, "marcado_em") || new Date().toLocaleString("pt-BR"),
       uf: e.uf || pega(l, "uf"), municipio: e.municipio || pega(l, "municipio"), instagram: e.instagram || pega(l, "instagram"),
       data: e.data || pega(l, "postado_em"), nota: e.nota ?? pega(l, "nota"), termos: e.termos ?? pega(l, "palavras_chave"),
       datas: e.datas ?? pega(l, "datas_citadas"), provavel: e.provavel ?? pega(l, "classificacao_robo") === "provável",
@@ -185,6 +271,7 @@ function aplicarLinhas(cabecalho, corpo) {
   }
   guardar();
   desenhar();
+  agendarSync();
   avisar(`Importado: ${novas} marcações novas` + (trocadas ? `, ${trocadas} alteradas` : "") +
          (ignoradas ? `, ${ignoradas} linhas ignoradas` : "") + ".");
 }
@@ -211,13 +298,13 @@ function registro(link, m) {
 }
 function exportar() {
   const dados = { formato: "marcacoes-eventos-prefeituras", versao: 1, exportado_em: new Date().toISOString(),
-    marcacoes: Object.entries(marcas).map(([link, m]) => registro(link, m)) };
+    marcacoes: ativas().map(([link, m]) => registro(link, m)) };
   entregar("marcacoes-eventos-" + hoje() + ".json", JSON.stringify(dados, null, 1), "application/json",
            "Marcações de eventos");
 }
 function relatorioEventos() {
   const csv = v => '"' + String(v ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ") + '"';
-  const regs = Object.entries(marcas).map(([link, m]) => registro(link, m)).filter(r => r.marcacao === "sim");
+  const regs = ativas().map(([link, m]) => registro(link, m)).filter(r => r.marcacao === "sim");
   regs.sort((a, b) => (a.uf + a.municipio).localeCompare(b.uf + b.municipio, "pt-BR") || b.postado_em.localeCompare(a.postado_em));
   const col = ["UF", "Município", "Instagram", "Postado em", "Datas citadas", "Link do post", "Legenda", "Marcado em"];
   const linhas = regs.map(r => [r.uf, r.municipio, "@" + r.instagram, r.postado_em.split("-").reverse().join("/"),
@@ -242,11 +329,11 @@ function desenhar() {
     if (q && !semAcento([e.municipio, e.evento, e.atracoes, e.local, e.termos, e.legenda].join(" ")).includes(q)) return;
     itens.push([e, i, m]);
   });
-  const revisados = Object.keys(marcas).length;
+  const revisados = ativas().length;
   const bt = document.getElementById("exportar");
   bt.disabled = revisados === 0;
   bt.textContent = "⬇ Exportar marcações (" + revisados + ")";
-  const nSim = Object.values(marcas).filter(m => (typeof m === "string" ? m : m.v) === "sim").length;
+  const nSim = ativas().filter(([, m]) => m.v === "sim").length;
   const rel = document.getElementById("rel-eventos");
   rel.disabled = nSim === 0;
   rel.textContent = "Marcados como evento (.csv) — " + nSim;
@@ -276,6 +363,37 @@ function desenhar() {
 ["busca", "uf", "dias", "nivel", "rev"].forEach(id => document.getElementById(id).addEventListener("input", desenhar));
 document.getElementById("exportar").addEventListener("click", exportar);
 document.getElementById("rel-eventos").addEventListener("click", relatorioEventos);
+const painel = document.getElementById("painel");
+document.getElementById("nuvem").addEventListener("click", () => {
+  painel.hidden = !painel.hidden;
+  document.getElementById("token").value = token ? "••••••••••••" : "";
+});
+document.getElementById("painel-fechar").addEventListener("click", () => { painel.hidden = true; });
+document.getElementById("token-remover").addEventListener("click", () => {
+  token = ""; try { localStorage.removeItem(CHAVE_TOKEN); } catch (e) {}
+  estadoNuvem("Sincronizar"); painel.hidden = true; avisar("Chave removida deste navegador.");
+});
+document.getElementById("token-salvar").addEventListener("click", async () => {
+  const t = document.getElementById("token").value.trim();
+  if (!t || t.startsWith("•")) return avisar("Cole a chave no campo.", true);
+  token = t; estadoNuvem("verificando…");
+  try {
+    const r = await api("");
+    const j = r.ok ? await r.json() : {};
+    if (!r.ok || !(j.permissions && j.permissions.push)) throw 0;
+    try { localStorage.setItem(CHAVE_TOKEN, token); } catch (e) {}
+    painel.hidden = true; avisar("Sincronização ligada. As marcações agora são salvas no repositório.");
+    sincronizar();
+  } catch (e) {
+    token = ""; estadoNuvem("Sincronizar", "erro");
+    avisar("Essa chave não funcionou: ela precisa dar acesso de escrita (Contents: Read and write) a " + REPO + ".", true);
+  }
+});
+if (token) {
+  if (window.__chaveDoLink) avisar("Sincronização ligada neste aparelho. Suas marcações agora são salvas para todos.");
+  sincronizar(); setInterval(sincronizar, 60000);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) sincronizar(); });
 document.addEventListener("click", ev => {
   const menu = document.getElementById("menu-relatorio");
   if (menu.open && !menu.contains(ev.target)) menu.open = false;
@@ -301,6 +419,8 @@ def gerar(linhas):
     os.makedirs(PASTA, exist_ok=True)
     dados = json.dumps(linhas, ensure_ascii=False).replace("</", "<\\/")
     agora = datetime.now(FUSO).strftime("%d/%m/%Y às %H:%M")
-    pagina = PAGINA.replace("__DADOS__", dados).replace("__ATUALIZADO__", html.escape(agora))
+    repo = os.getenv("GITHUB_REPOSITORY", "RainanAraujo/robo-eventos-prefeituras")
+    pagina = (PAGINA.replace("__DADOS__", dados).replace("__ATUALIZADO__", html.escape(agora))
+              .replace("__REPO__", repo))
     with open(os.path.join(PASTA, "index.html"), "w", encoding="utf-8") as f:
         f.write(pagina)
