@@ -58,7 +58,9 @@ Se aparecerem as legendas da Prefeitura de Teresina, está tudo certo.
    `IG_TOKEN` (e, se quiser a leitura por IA, `ANTHROPIC_API_KEY`).
 3. Em *Actions → Coleta diária de eventos → Run workflow*, escolha **descobrir_perfis** e rode
    uma vez. Pode levar algumas horas; se parar no meio, rode de novo e ele continua.
-4. Pronto: a partir daí ele roda **todo dia às 6h17** e atualiza `eventos.xlsx` no
+4. Se muitas prefeituras ficarem como `nao_encontrado` ou `parado`, rode **revisar_perfis**: ele tenta
+   só essas de novo, com cerca de 40 variações de nome cada (ex.: `prefamarantemaranhao`, `prefdeamapadoma`).
+5. Pronto: a partir daí ele roda **todo dia às 6h17** e atualiza `eventos.xlsx` no
    repositório. Para baixar, clique no arquivo e depois em *Download*.
 
 Sobre o custo: em repositório **público**, o GitHub Actions é gratuito sem limite. Em
@@ -86,6 +88,14 @@ Todos são variáveis de ambiente, sem precisar mexer no código.
 | `NOTA_MINIMA` | 4 | Quanto maior, mais rigoroso o filtro (menos posts, menos falsos positivos) |
 | `INTERVALO_SEGUNDOS` | 8 (4 no GitHub) | Pausa entre consultas à API; o robô também desacelera sozinho se a Meta avisar que está perto do limite |
 | `ANTHROPIC_API_KEY` | vazio | Se preenchida, uma IA lê só os posts que passaram no filtro. Ela descarta coberturas de eventos que já passaram e preenche nome, datas, local, tipo e atrações |
+
+## Corrigir ou acrescentar perfis
+
+- **@ errado ou faltando de uma prefeitura:** edite `perfis.csv`. Coloque o @ (sem o "@") na coluna
+  `instagram` e escreva `manual` na coluna `status`. Linhas `manual` nunca são alteradas pelo robô.
+- **Perfis a mais** (secretaria de cultura, fundação, festival da cidade): acrescente uma linha em
+  `perfis_extras.csv` com `uf,municipio,instagram`. Não use o `perfis.csv` para isso, porque a descoberta
+  o regrava com uma linha por município.
 
 ## Limitações
 
