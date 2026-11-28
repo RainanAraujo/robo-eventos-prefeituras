@@ -9,22 +9,27 @@
           --ma:#b4541a; --pi:#0d7a5f; --sim:#17803d; --nao:#b42318; --duv:#8a6d00; }
   * { box-sizing: border-box; }
   body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--tinta); background:var(--fundo); }
-  header { background:#fff; border-bottom:1px solid var(--linha); padding:20px 16px 14px; position:sticky; top:0; z-index:2; }
+  header { background:#fff; border-bottom:1px solid var(--linha); padding:12px 16px 10px; position:sticky; top:0; z-index:2; }
   .caixa { max-width:1100px; margin:0 auto; }
-  h1 { margin:0 0 4px; font-size:22px; }
-  .sub { color:var(--suave); margin:0; font-size:14px; }
-  .filtros { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
-  .filtros input, .filtros select { font:inherit; padding:8px 10px; border:1px solid var(--linha); border-radius:8px; background:#fff; }
-  .filtros input { flex:1 1 240px; }
+  h1 { margin:0; font-size:19px; line-height:1.25; }
+  .sub { color:var(--suave); margin:2px 0 8px; font-size:12.5px; }
+  .filtros { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  #busca, .filtros select { font:inherit; font-size:14px; padding:7px 9px; border:1px solid var(--linha); border-radius:8px; background:#fff; }
+  #busca { width:100%; }
   .menu { position:relative; }
-  .menu summary { list-style:none; font:inherit; padding:8px 12px; border:1px solid var(--marca); background:var(--marca); color:#fff; border-radius:8px; cursor:pointer; font-weight:600; user-select:none; }
+  .menu summary { list-style:none; font:inherit; font-size:14px; padding:7px 11px; border:1px solid var(--marca); background:var(--marca); color:#fff; border-radius:8px; cursor:pointer; font-weight:600; user-select:none; }
   .menu summary::-webkit-details-marker { display:none; }
   .menu .itens { position:absolute; z-index:5; top:calc(100% + 4px); left:0; min-width:240px; max-width:calc(100vw - 16px); background:#fff; border:1px solid var(--linha); border-radius:8px; box-shadow:0 6px 20px rgba(0,0,0,.12); padding:4px; }
   .menu .itens button { display:block; width:100%; text-align:left; font:inherit; padding:8px 10px; border:0; background:none; border-radius:6px; cursor:pointer; }
   .menu .itens button:hover { background:var(--fundo); }
   .menu .itens button:disabled { opacity:.4; cursor:default; }
-  #nuvem { font:inherit; padding:8px 12px; border:1px solid var(--linha); background:#fff; border-radius:8px; cursor:pointer; }
-  #nuvem.ok { border-color:var(--sim); color:var(--sim); } #nuvem.erro { border-color:var(--nao); color:var(--nao); }
+  .linha1 { display:flex; align-items:center; gap:10px; }
+  .nuvem { margin-left:auto; flex:none; width:34px; height:34px; border-radius:50%; border:1px solid var(--linha); background:#fff;
+           font-size:17px; line-height:1; color:var(--suave); cursor:pointer; position:relative; }
+  .nuvem::after { content:""; position:absolute; right:3px; bottom:4px; width:9px; height:9px; border-radius:50%; background:#c4c9d0; border:2px solid #fff; }
+  .nuvem.ok::after { background:var(--sim); } .nuvem.erro::after { background:var(--nao); }
+  .nuvem.salvando::after { background:#e0a100; animation:pisca 1s infinite; }
+  @keyframes pisca { 50% { opacity:.3; } }
   .entrada { position:fixed; inset:0; z-index:20; background:var(--fundo); display:flex; align-items:center; justify-content:center; padding:16px; }
   .entrada[hidden] { display:none; }
   .cartao { background:#fff; border:1px solid var(--linha); border-radius:14px; padding:24px; width:100%; max-width:420px; box-shadow:0 8px 30px rgba(0,0,0,.08); }
@@ -36,7 +41,17 @@
   .cartao .erro { color:var(--nao); margin:10px 0 0; }
   .aviso { background:#e3f5e9; color:var(--sim); border-radius:8px; padding:8px 12px; margin:0 0 10px; font-size:14px; }
   .aviso.erro { background:#fde8e6; color:var(--nao); }
-  main { padding:16px; }
+  main { padding:12px 16px 16px; }
+  @media (max-width: 600px) {
+    header { padding:10px 12px 8px; }
+    h1 { font-size:16.5px; }
+    .sub { font-size:12px; }
+    .filtros select { flex:1 1 calc(50% - 6px); min-width:0; }
+    .menu { flex:1 1 calc(50% - 6px); }
+    .menu summary { text-align:center; }
+    main { padding:10px 12px 16px; }
+    .card { padding:12px; }
+  }
   .contagem { color:var(--suave); font-size:14px; margin:0 0 10px; }
   .card { background:#fff; border:1px solid var(--linha); border-left:4px solid var(--linha); border-radius:10px; padding:14px 16px; margin-bottom:10px; }
   .card.sim { border-left-color:var(--sim); } .card.nao { border-left-color:var(--nao); opacity:.6; }
@@ -74,21 +89,23 @@
   </form>
 </div>
 <header><div class="caixa">
-  <h1>Eventos anunciados pelas prefeituras do MA e do PI</h1>
-  <p class="sub">Posts do Instagram oficial das prefeituras que parecem anunciar eventos. Atualizado em 28/11/2026 às 20:36.</p>
+  <div class="linha1">
+    <h1>Eventos das prefeituras · MA e PI</h1>
+    <button id="nuvem" class="nuvem" type="button" title="Sincronização: toque para sincronizar agora" aria-label="Sincronizar">☁</button>
+  </div>
+  <p class="sub">Posts do Instagram das prefeituras que parecem anunciar eventos · atualizado em 28/11/2026 às 20:38</p>
+  <input id="busca" type="search" placeholder="Buscar cidade, evento, atração…">
   <div class="filtros">
-    <input id="busca" type="search" placeholder="Buscar cidade, evento, atração, palavra…">
-    <select id="uf"><option value="">MA e PI</option><option>MA</option><option>PI</option></select>
-    <select id="dias"><option value="7">Postados nos últimos 7 dias</option><option value="15">Últimos 15 dias</option><option value="30" selected>Últimos 30 dias</option></select>
-    <select id="nivel"><option value="prov">Só prováveis eventos</option><option value="todos">Prováveis + duvidosos</option><option value="duv">Só duvidosos</option></select>
+    <select id="uf" aria-label="Estado"><option value="">MA e PI</option><option>MA</option><option>PI</option></select>
+    <select id="dias" aria-label="Período do post"><option value="7">7 dias</option><option value="15">15 dias</option><option value="30" selected>30 dias</option></select>
+    <select id="nivel" aria-label="Classificação"><option value="prov">Prováveis</option><option value="todos">Prováveis + duvidosos</option><option value="duv">Só duvidosos</option></select>
+    <select id="rev" aria-label="Revisão"><option value="padrao">Ocultar "não é"</option><option value="pendentes">Não revisados</option><option value="sim">Só "é evento"</option><option value="nao">Só "não é"</option><option value="tudo">Todos</option></select>
     <details class="menu" id="menu-relatorio">
       <summary>📄 Relatório ▾</summary>
       <div class="itens">
         <button id="rel-eventos" type="button">Marcados como evento (.csv)</button>
       </div>
     </details>
-    <button id="nuvem" type="button" title="Toque para sincronizar agora">☁ Sincronizar</button>
-    <select id="rev"><option value="padrao">Esconder os marcados "não é"</option><option value="pendentes">Só os não revisados</option><option value="sim">Só os marcados "é evento"</option><option value="nao">Só os marcados "não é"</option><option value="tudo">Mostrar tudo</option></select>
   </div>
 </div></header>
 <main class="caixa">
@@ -142,7 +159,8 @@ const b64dec = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/
 const b64enc = s => { let bin = ""; new TextEncoder().encode(s).forEach(x => bin += String.fromCharCode(x)); return btoa(bin); };
 function estadoNuvem(txt, classe) {
   const b = document.getElementById("nuvem");
-  b.textContent = "☁ " + txt; b.className = classe || "";
+  b.className = "nuvem " + (classe || (txt === "salvando…" || txt === "verificando…" ? "salvando" : ""));
+  b.title = "Sincronização: " + txt + " (toque para sincronizar agora)";
 }
 function mesclar(remotas) {
   let mudou = false;
@@ -277,7 +295,8 @@ menuRel.addEventListener("toggle", () => {
   itens.style.left = "0px";
   let r = itens.getBoundingClientRect();
   let desloc = 0;
-  if (r.right > window.innerWidth - margem) desloc = window.innerWidth - margem - r.right;  // passou da direita
+  const largura = document.documentElement.clientWidth;
+  if (r.right > largura - margem) desloc = largura - margem - r.right;  // passou da direita
   if (r.left + desloc < margem) desloc = margem - r.left;                                // passou da esquerda
   itens.style.left = desloc + "px";
 });
