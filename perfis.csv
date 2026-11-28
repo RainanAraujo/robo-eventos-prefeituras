@@ -1,23 +1,23 @@
 uf,municipio,instagram,status,ultimo_post,seguidores,fonte,verificado_em
 MA,Açailândia,prefeituradeacailandia,ok,2026-11-25,47994,semente,2026-11-28
 MA,Afonso Cunha,prefeituradeafonsocunhama,ok,2026-11-27,8805,padrao,2026-11-28
-MA,Água Doce do Maranhão,,nao_encontrado,,,,2026-11-28
+MA,Água Doce do Maranhão,prefeituraaguadocema,ok,2026-11-26,6471,revisao,2026-11-28
 MA,Alcântara,prefeituradealcantara,ok,2026-11-27,13805,padrao,2026-11-28
 MA,Aldeias Altas,prefeituradealdeiasaltasma,ok,2026-11-28,2957,padrao,2026-11-28
-MA,Altamira do Maranhão,,nao_encontrado,,,,2026-11-28
-MA,Alto Alegre do Maranhão,,nao_encontrado,,,,2026-11-28
-MA,Alto Alegre do Pindaré,,nao_encontrado,,,,2026-11-28
+MA,Altamira do Maranhão,prefeituraaltamira,ok,2026-11-28,77191,revisao,2026-11-28
+MA,Alto Alegre do Maranhão,prefeituradealtoalegre,ok,2026-11-26,6978,revisao,2026-11-28
+MA,Alto Alegre do Pindaré,,nao_encontrado,,,revisao,2026-11-28
 MA,Alto Parnaíba,prefeituradealtoparnaibama,ok,2026-11-10,8221,padrao,2026-11-28
 MA,Amapá do Maranhão,prefdeamapadoma,manual,,,usuario,2026-11-28
 MA,Amarante do Maranhão,prefamarantemaranhao,manual,,,usuario,2026-11-28
 MA,Anajatuba,prefeituradeanajatuba.ma,ok,2026-11-27,14256,site,2026-11-28
 MA,Anapurus,prefeituradeanapurusma,ok,2026-11-27,18446,padrao,2026-11-28
-MA,Apicum-Açu,,nao_encontrado,,,,2026-11-28
+MA,Apicum-Açu,,nao_encontrado,,,revisao,2026-11-28
 MA,Araguanã,prefeituradearaguana,ok,2026-11-27,7136,padrao,2026-11-28
 MA,Araioses,prefeitura.araioses,ok,2026-11-27,17328,padrao,2026-11-28
 MA,Arame,prefeituradearame,ok,2026-11-27,10391,padrao,2026-11-28
 MA,Arari,prefeitura.arari,ok,2026-11-27,27024,padrao,2026-11-28
-MA,Axixá,,nao_encontrado,,,,2026-11-28
+MA,Axixá,,nao_encontrado,,,revisao,2026-11-28
 MA,Bacabal,prefeituradebacabal,ok,2026-11-28,71586,semente,2026-11-28
 MA,Bacabeira,prefeituradebacabeira,ok,2026-11-27,33016,padrao,2026-11-28
 MA,Bacuri,prefeiturabacuri,ok,2026-11-27,13966,padrao,2026-11-28
@@ -27,7 +27,7 @@ MA,Barão de Grajaú,pmbaraodegrajau,ok,2026-11-25,12819,padrao,2026-11-28
 MA,Barra do Corda,prefeiturabarradocorda,ok,2026-11-21,35262,semente,2026-11-28
 MA,Barreirinhas,prefeituradebarreirinhas,ok,2026-11-28,58163,semente,2026-11-28
 MA,Belágua,prefeituradebelagua,ok,2026-11-27,8005,padrao,2026-11-28
-MA,Bela Vista do Maranhão,,nao_encontrado,,,,2026-11-28
+MA,Bela Vista do Maranhão,prefeituradebelavista,ok,2026-11-28,17453,revisao,2026-11-28
 MA,Benedito Leite,prefeiturabeneditoleite,manual,,,usuario,2026-11-28
 MA,Bequimão,prefeituradebequimao,ok,2026-11-27,11398,padrao,2026-11-28
 MA,Bernardo do Mearim,prefeituradebernardodomearim,ok,2026-11-26,916,padrao,2026-11-28
@@ -41,20 +41,20 @@ MA,Buriti,prefeitura.buriti,ok,2026-11-26,13743,padrao,2026-11-28
 MA,Buriti Bravo,prefeituraburitibravo,ok,2026-11-26,18982,padrao,2026-11-28
 MA,Buriticupu,prefeituraburiticupu,ok,2026-11-26,36734,padrao,2026-11-28
 MA,Buritirana,prefeituradeburitirana,ok,2026-11-27,6944,padrao,2026-11-28
-MA,Cachoeira Grande,,nao_encontrado,,,,2026-11-28
+MA,Cachoeira Grande,,nao_encontrado,,,revisao,2026-11-28
 MA,Cajapió,prefeitura_cajapio,ok,2026-11-27,12344,site,2026-11-28
 MA,Cajari,prefeituracajari,ok,2026-11-28,16119,padrao,2026-11-28
 MA,Campestre do Maranhão,prefeituracampestre,ok,2026-11-27,12624,site,2026-11-28
-MA,Cândido Mendes,,nao_encontrado,,,,2026-11-28
+MA,Cândido Mendes,,nao_encontrado,,,revisao,2026-11-28
 MA,Cantanhede,cantanhedepref,ok,2026-11-27,19807,site,2026-11-28
-MA,Capinzal do Norte,,nao_encontrado,,,,2026-11-28
+MA,Capinzal do Norte,,nao_encontrado,,,revisao,2026-11-28
 MA,Carolina,prefeituradecarolina,ok,2026-11-27,17888,padrao,2026-11-28
 MA,Carutapera,prefeituradecarutapera_,ok,2026-11-27,15923,site,2026-11-28
 MA,Caxias,prefeituradecaxias,ok,2026-11-27,113193,semente,2026-11-28
 MA,Cedral,prefeituradecedralma,ok,2026-11-27,11273,padrao,2026-11-28
 MA,Central do Maranhão,prefeituracentralma,ok,2026-11-13,3307,site,2026-11-28
-MA,Centro do Guilherme,,nao_encontrado,,,,2026-11-28
-MA,Centro Novo do Maranhão,,nao_encontrado,,,,2026-11-28
+MA,Centro do Guilherme,,nao_encontrado,,,revisao,2026-11-28
+MA,Centro Novo do Maranhão,,nao_encontrado,,,revisao,2026-11-28
 MA,Chapadinha,prefeitura.chapadinha,ok,2026-11-27,55293,semente,2026-11-28
 MA,Cidelândia,prefeituradecidelandia,ok,2026-11-26,16949,padrao,2026-11-28
 MA,Codó,prefeituradecodoma,ok,2026-11-28,33056,semente,2026-11-28
@@ -76,14 +76,14 @@ MA,Fortuna,prefeituradefortunama,ok,2026-11-27,20682,padrao,2026-11-28
 MA,Godofredo Viana,prefeituradegodofredovianama,ok,2026-11-26,5171,padrao,2026-11-28
 MA,Gonçalves Dias,prefeituragoncalvesdias,ok,2026-11-27,8316,padrao,2026-11-28
 MA,Governador Archer,prefeitura_municipal.ga,ok,2026-11-23,3594,site,2026-11-28
-MA,Ribeirãozinho do Maranhão,,nao_encontrado,,,,2026-11-28
-MA,Governador Eugênio Barros,,nao_encontrado,,,,2026-11-28
-MA,Governador Luiz Rocha,,nao_encontrado,,,,2026-11-28
+MA,Ribeirãozinho do Maranhão,prefeituraderibeiraozinhodoma,ok,2026-11-27,11746,revisao,2026-11-28
+MA,Governador Eugênio Barros,,nao_encontrado,,,revisao,2026-11-28
+MA,Governador Luiz Rocha,,nao_encontrado,,,revisao,2026-11-28
 MA,Governador Newton Bello,prefeituradegov.newtonbello,ok,2026-11-26,12024,site,2026-11-28
 MA,Governador Nunes Freire,prefgovnunesfreire,ok,2026-11-27,13079,site,2026-11-28
 MA,Graça Aranha,prefeituradegracaaranha,ok,2026-11-26,5726,padrao,2026-11-28
 MA,Grajaú,prefeituradegrajau,ok,2026-11-27,43835,padrao,2026-11-28
-MA,Guimarães,prefeituradeguimaraes,parado,2017-11-02,1892,padrao,2026-11-28
+MA,Guimarães,prefeituradeguimaraes,parado,2017-11-02,1892,revisao,2026-11-28
 MA,Humberto de Campos,prefeiturahc,ok,2026-11-27,17551,site,2026-11-28
 MA,Icatu,prefeituraicatu,ok,2026-11-26,11078,padrao,2026-11-28
 MA,Igarapé do Meio,prefeituraigarapedomeio,ok,2026-11-27,14550,padrao,2026-11-28
@@ -91,7 +91,7 @@ MA,Igarapé Grande,prefeituraigarapegrande,ok,2026-11-27,9450,padrao,2026-11-28
 MA,Imperatriz,prefeituradeimperatriz,ok,2026-11-27,167169,semente,2026-11-28
 MA,Itaipava do Grajaú,prefeituraitaipavadograjau,ok,2026-11-27,380,padrao,2026-11-28
 MA,Itapecuru Mirim,prefeituradeitapecuru,ok,2026-11-28,43972,site,2026-11-28
-MA,Itinga do Maranhão,,nao_encontrado,,,,2026-11-28
+MA,Itinga do Maranhão,prefeituradeitinga,ok,2026-11-26,13446,revisao,2026-11-28
 MA,Jatobá,prefeituradejatoba.ma,ok,2026-11-19,7203,site,2026-11-28
 MA,Jenipapo dos Vieiras,prefeituradejenipapo,ok,2026-11-27,9685,site,2026-11-28
 MA,João Lisboa,prefeiturajoaolisboa,ok,2026-11-27,16958,padrao,2026-11-28
@@ -102,7 +102,7 @@ MA,Lago do Junco,prefeituradeldj,ok,2026-11-26,6429,site,2026-11-28
 MA,Lago Verde,prefeitura_lagoverde,ok,2026-11-27,19516,site,2026-11-28
 MA,Lagoa do Mato,prefeituradelagoadomato,ok,2026-11-27,8594,padrao,2026-11-28
 MA,Lago dos Rodrigues,prefeituradelagodosrodrigues,ok,2026-11-25,9866,padrao,2026-11-28
-MA,Lagoa Grande do Maranhão,,nao_encontrado,,,,2026-11-28
+MA,Lagoa Grande do Maranhão,prefeituralagoagrande,ok,2026-11-26,9561,revisao,2026-11-28
 MA,Lajeado Novo,prefeitura.lajeadonovo,ok,2026-11-19,8000,padrao,2026-11-28
 MA,Lima Campos,prefeituralimacampos,ok,2026-11-27,25265,padrao,2026-11-28
 MA,Loreto,prefeituraloreto,ok,2026-11-26,12920,padrao,2026-11-28
