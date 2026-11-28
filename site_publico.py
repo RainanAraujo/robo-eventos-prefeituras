@@ -1,4 +1,8 @@
-"""Gera docs/index.html: página pública com os eventos encontrados (publicada pelo GitHub Pages)."""
+"""Gera docs/index.html: página pública com os eventos encontrados (publicada pelo GitHub Pages).
+
+Quem usa a página pode marcar cada post como "é evento" ou "não é". As marcações ficam salvas
+só no navegador da pessoa (localStorage); nada é enviado para lugar nenhum.
+"""
 import html
 import json
 import os
@@ -7,38 +11,46 @@ from datetime import datetime, timedelta, timezone
 PASTA = "docs"
 FUSO = timezone(timedelta(hours=-3))  # horário de Fortaleza/Teresina/São Luís
 
-PAGINA = """<!DOCTYPE html>
+PAGINA = r"""<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Eventos anunciados pelas prefeituras do MA e do PI</title>
 <style>
-  :root { --tinta:#1c2430; --suave:#5b6675; --linha:#e3e6ea; --fundo:#f6f7f9; --marca:#0b5cab; --ma:#b4541a; --pi:#0d7a5f; }
+  :root { --tinta:#1c2430; --suave:#5b6675; --linha:#e3e6ea; --fundo:#f6f7f9; --marca:#0b5cab;
+          --ma:#b4541a; --pi:#0d7a5f; --sim:#17803d; --nao:#b42318; --duv:#8a6d00; }
   * { box-sizing: border-box; }
   body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--tinta); background:var(--fundo); }
-  header { background:#fff; border-bottom:1px solid var(--linha); padding:20px 16px 14px; }
+  header { background:#fff; border-bottom:1px solid var(--linha); padding:20px 16px 14px; position:sticky; top:0; z-index:2; }
   .caixa { max-width:1100px; margin:0 auto; }
   h1 { margin:0 0 4px; font-size:22px; }
   .sub { color:var(--suave); margin:0; font-size:14px; }
   .filtros { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
   .filtros input, .filtros select { font:inherit; padding:8px 10px; border:1px solid var(--linha); border-radius:8px; background:#fff; }
-  .filtros input { flex:1 1 260px; }
+  .filtros input { flex:1 1 240px; }
   main { padding:16px; }
   .contagem { color:var(--suave); font-size:14px; margin:0 0 10px; }
-  .card { background:#fff; border:1px solid var(--linha); border-radius:10px; padding:14px 16px; margin-bottom:10px; }
+  .card { background:#fff; border:1px solid var(--linha); border-left:4px solid var(--linha); border-radius:10px; padding:14px 16px; margin-bottom:10px; }
+  .card.sim { border-left-color:var(--sim); } .card.nao { border-left-color:var(--nao); opacity:.6; }
   .topo { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 10px; }
   .uf { font-size:12px; font-weight:700; color:#fff; border-radius:4px; padding:1px 6px; }
   .uf.MA { background:var(--ma); } .uf.PI { background:var(--pi); }
   .cidade { font-weight:650; font-size:16px; }
+  .selo { font-size:12px; font-weight:600; border-radius:999px; padding:0 8px; }
+  .selo.duv { color:var(--duv); background:#fff6d6; } .selo.sim { color:var(--sim); background:#e3f5e9; } .selo.nao { color:var(--nao); background:#fde8e6; }
   .quando { color:var(--suave); font-size:13px; margin-left:auto; }
   .evento { margin:6px 0 2px; font-weight:600; }
   .datas { display:inline-block; background:#eef4fb; color:var(--marca); border-radius:6px; padding:1px 8px; font-size:13px; font-weight:600; margin:4px 0; }
   .tags { margin:4px 0; } .tag { display:inline-block; font-size:12px; color:var(--suave); border:1px solid var(--linha); border-radius:999px; padding:0 8px; margin:2px 4px 0 0; }
-  .legenda { color:#333; white-space:pre-line; margin:8px 0 6px; font-size:14px; max-height:7.5em; overflow:hidden; position:relative; }
+  .legenda { color:#333; white-space:pre-line; margin:8px 0 6px; font-size:14px; max-height:7.5em; overflow:hidden; }
   .legenda.aberta { max-height:none; }
-  .acoes { display:flex; gap:14px; font-size:14px; }
-  .acoes a, .acoes button { color:var(--marca); background:none; border:0; padding:0; font:inherit; cursor:pointer; text-decoration:none; }
+  .acoes { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; font-size:14px; }
+  .link { color:var(--marca); background:none; border:0; padding:0; font:inherit; cursor:pointer; text-decoration:none; }
+  .marcar { margin-left:auto; display:flex; gap:6px; }
+  .marcar button { font:inherit; font-size:13px; font-weight:600; border-radius:8px; padding:5px 10px; cursor:pointer; background:#fff; }
+  .bsim { color:var(--sim); border:1px solid var(--sim); } .bsim.on { background:var(--sim); color:#fff; }
+  .bnao { color:var(--nao); border:1px solid var(--nao); } .bnao.on { background:var(--nao); color:#fff; }
   .vazio { text-align:center; color:var(--suave); padding:40px 0; }
   footer { color:var(--suave); font-size:12px; text-align:center; padding:20px 16px 30px; }
 </style>
@@ -51,29 +63,56 @@ PAGINA = """<!DOCTYPE html>
     <input id="busca" type="search" placeholder="Buscar cidade, evento, atração, palavra…">
     <select id="uf"><option value="">MA e PI</option><option>MA</option><option>PI</option></select>
     <select id="dias"><option value="7">Postados nos últimos 7 dias</option><option value="15">Últimos 15 dias</option><option value="30" selected>Últimos 30 dias</option></select>
+    <select id="nivel"><option value="prov">Só prováveis eventos</option><option value="todos">Prováveis + duvidosos</option><option value="duv">Só duvidosos</option></select>
+    <select id="rev"><option value="padrao">Esconder os marcados "não é"</option><option value="pendentes">Só os não revisados</option><option value="sim">Só os marcados "é evento"</option><option value="nao">Só os marcados "não é"</option><option value="tudo">Mostrar tudo</option></select>
   </div>
 </div></header>
 <main class="caixa">
   <p class="contagem" id="contagem"></p>
   <div id="lista"></div>
 </main>
-<footer>Lista gerada automaticamente a partir das legendas dos posts. Confirme datas e detalhes no post original.</footer>
+<footer>Lista gerada automaticamente a partir das legendas dos posts. Confirme datas e detalhes no post original.<br>
+Suas marcações ("é evento" / "não é") ficam salvas só neste navegador.</footer>
 <script>
 const EVENTOS = __DADOS__;
+const CHAVE = "eventos-prefeituras-marcacoes";
+let marcas = {};
+try { marcas = JSON.parse(localStorage.getItem(CHAVE) || "{}"); } catch (e) { marcas = {}; }
+function guardar() { try { localStorage.setItem(CHAVE, JSON.stringify(marcas)); } catch (e) {} }
 const fmt = d => { const [a,m,dd] = d.split("-"); return dd + "/" + m + "/" + a; };
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c]));
-const semAcento = s => String(s ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const semAcento = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const val = id => document.getElementById(id).value;
+
+function marcar(i, valor) {
+  const link = EVENTOS[i].link;
+  if (marcas[link] === valor) delete marcas[link]; else marcas[link] = valor;
+  guardar();
+  desenhar();
+}
 function desenhar() {
-  const q = semAcento(document.getElementById("busca").value.trim());
-  const uf = document.getElementById("uf").value;
-  const dias = +document.getElementById("dias").value;
-  const limite = new Date(Date.now() - dias * 864e5).toISOString().slice(0, 10);
-  const itens = EVENTOS.filter(e => (!uf || e.uf === uf) && e.data >= limite &&
-    (!q || semAcento([e.municipio, e.evento, e.atracoes, e.local, e.termos, e.legenda].join(" ")).includes(q)));
-  document.getElementById("contagem").textContent = itens.length + (itens.length === 1 ? " post encontrado" : " posts encontrados");
-  document.getElementById("lista").innerHTML = itens.length ? itens.map(e => `
-    <article class="card">
+  const q = semAcento(val("busca").trim()), uf = val("uf"), nivel = val("nivel"), rev = val("rev");
+  const limite = new Date(Date.now() - (+val("dias")) * 864e5).toISOString().slice(0, 10);
+  const itens = [];
+  EVENTOS.forEach((e, i) => {
+    const m = marcas[e.link];
+    if (uf && e.uf !== uf) return;
+    if (e.data < limite) return;
+    if (nivel === "prov" && !e.provavel && m !== "sim") return;
+    if (nivel === "duv" && e.provavel) return;
+    if (rev === "padrao" && m === "nao") return;
+    if (rev === "pendentes" && m) return;
+    if ((rev === "sim" || rev === "nao") && m !== rev) return;
+    if (q && !semAcento([e.municipio, e.evento, e.atracoes, e.local, e.termos, e.legenda].join(" ")).includes(q)) return;
+    itens.push([e, i, m]);
+  });
+  const revisados = EVENTOS.filter(e => marcas[e.link]).length;
+  document.getElementById("contagem").textContent =
+    itens.length + (itens.length === 1 ? " post" : " posts") + " · " + revisados + " revisados no total";
+  document.getElementById("lista").innerHTML = itens.length ? itens.map(([e, i, m]) => `
+    <article class="card ${m || ""}">
       <div class="topo"><span class="uf ${esc(e.uf)}">${esc(e.uf)}</span><span class="cidade">${esc(e.municipio)}</span>
+        ${m === "sim" ? '<span class="selo sim">é evento</span>' : m === "nao" ? '<span class="selo nao">não é evento</span>' : (!e.provavel ? '<span class="selo duv">duvidoso</span>' : "")}
         <span class="quando">postado em ${fmt(e.data)} · @${esc(e.instagram)}</span></div>
       ${e.evento ? `<div class="evento">${esc(e.evento)}</div>` : ""}
       ${e.datas ? `<span class="datas">${esc(e.datas)}</span>` : ""}
@@ -81,11 +120,17 @@ function desenhar() {
       ${e.atracoes ? `<div>🎤 ${esc(e.atracoes)}</div>` : ""}
       ${e.termos ? `<div class="tags">${e.termos.split(", ").map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
       <div class="legenda">${esc(e.legenda)}</div>
-      <div class="acoes"><button onclick="this.parentNode.previousElementSibling.classList.toggle('aberta')">ver legenda inteira</button>
-        <a href="${esc(e.link)}" target="_blank" rel="noopener">abrir no Instagram ↗</a></div>
+      <div class="acoes">
+        <button class="link" onclick="this.closest('.card').querySelector('.legenda').classList.toggle('aberta')">ver legenda inteira</button>
+        <a class="link" href="${esc(e.link)}" target="_blank" rel="noopener">abrir no Instagram ↗</a>
+        <span class="marcar">
+          <button class="bsim ${m === "sim" ? "on" : ""}" onclick="marcar(${i}, 'sim')">✓ É evento</button>
+          <button class="bnao ${m === "nao" ? "on" : ""}" onclick="marcar(${i}, 'nao')">✕ Não é</button>
+        </span>
+      </div>
     </article>`).join("") : '<p class="vazio">Nenhum post com esses filtros.</p>';
 }
-["busca", "uf", "dias"].forEach(id => document.getElementById(id).addEventListener("input", desenhar));
+["busca", "uf", "dias", "nivel", "rev"].forEach(id => document.getElementById(id).addEventListener("input", desenhar));
 desenhar();
 </script>
 </body>
@@ -95,7 +140,7 @@ desenhar();
 
 def gerar(linhas):
     """linhas: lista de dicts com uf, municipio, instagram, data (AAAA-MM-DD), evento, datas, local,
-    atracoes, termos, link, legenda."""
+    atracoes, termos, link, legenda e provavel (True = nota alta; False = duvidoso)."""
     os.makedirs(PASTA, exist_ok=True)
     dados = json.dumps(linhas, ensure_ascii=False).replace("</", "<\\/")
     agora = datetime.now(FUSO).strftime("%d/%m/%Y às %H:%M")

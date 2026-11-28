@@ -37,7 +37,8 @@ TERMOS = {
         r"gratuit[oa]", r"a partir das", r"\b\d{1,2}h\b", r"\b\d{1,2}:\d{2}\b", r"local:", r"data:"],
 }
 TERMOS_RX = [(peso, re.compile(t, re.I)) for peso, lista in TERMOS.items() for t in lista]
-NOTA_MINIMA = int(os.getenv("NOTA_MINIMA", "4"))
+NOTA_MINIMA = int(os.getenv("NOTA_MINIMA", "4"))       # daqui pra cima: "provável evento"
+NOTA_DUVIDOSA = int(os.getenv("NOTA_DUVIDOSA", "2"))   # entre esta e a mínima: "duvidoso" (só no site, para revisar)
 
 MESES = "janeiro|fevereiro|mar[çc]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro"
 DATAS_RX = [
@@ -141,10 +142,19 @@ def montar_saida(db):
 
     try:
         import site_publico
-        site_publico.gerar([{
-            "uf": l[0], "municipio": l[1], "instagram": l[2].lstrip("@"), "data": l[3], "evento": l[4],
-            "datas": l[5], "local": l[6], "tipo": l[7], "atracoes": l[8], "termos": l[9],
-            "link": l[11], "legenda": l[12]} for l in linhas])
+        posts_site = []
+        for (link, uf, mun, ig, ts, leg, nota, termos, datas, ia) in db.execute(
+                "SELECT link, uf, municipio, instagram, timestamp, legenda, nota, termos, datas, ia "
+                "FROM posts WHERE timestamp >= ? AND nota >= ? ORDER BY timestamp DESC", (desde, NOTA_DUVIDOSA)):
+            ia = json.loads(ia) if ia else {}
+            if ia.get("anuncia_evento") is False:
+                continue
+            posts_site.append({
+                "uf": uf, "municipio": mun, "instagram": ig, "data": ts[:10], "evento": ia.get("nome", ""),
+                "datas": ia.get("datas") or datas, "local": ia.get("local", ""), "atracoes": ia.get("atracoes", ""),
+                "termos": termos, "link": link, "legenda": (leg or "")[:1500],
+                "provavel": nota >= NOTA_MINIMA})
+        site_publico.gerar(posts_site)
     except Exception as e:  # o site é um extra: se falhar, a planilha sai do mesmo jeito
         print(f"Página pública não foi gerada: {e}")
 
