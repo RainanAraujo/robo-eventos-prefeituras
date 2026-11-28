@@ -37,7 +37,8 @@ PAGINA = r"""<!DOCTYPE html>
   .menu .itens button:hover { background:var(--fundo); }
   .menu .itens button:disabled { opacity:.4; cursor:default; }
   .linha1 { display:flex; align-items:center; gap:10px; }
-  .nuvem { margin-left:auto; flex:none; width:34px; height:34px; border-radius:50%; border:1px solid var(--linha); background:#fff;
+  .linha1 .menu { margin-left:auto; flex:none; }
+  .nuvem { flex:none; width:34px; height:34px; border-radius:50%; border:1px solid var(--linha); background:#fff;
            font-size:17px; line-height:1; color:var(--suave); cursor:pointer; position:relative; }
   .nuvem::after { content:""; position:absolute; right:3px; bottom:4px; width:9px; height:9px; border-radius:50%; background:#c4c9d0; border:2px solid #fff; }
   .nuvem.ok::after { background:var(--sim); } .nuvem.erro::after { background:var(--nao); }
@@ -60,8 +61,8 @@ PAGINA = r"""<!DOCTYPE html>
     h1 { font-size:16.5px; }
     .sub { font-size:12px; }
     .filtros select { flex:1 1 calc(50% - 6px); min-width:0; }
-    .menu { flex:1 1 calc(50% - 6px); }
-    .menu summary { text-align:center; }
+    .sub .desc { display:none; }
+    .menu summary { padding:6px 9px; }
     main { padding:10px 12px 16px; }
     .card { padding:12px; }
   }
@@ -104,21 +105,21 @@ PAGINA = r"""<!DOCTYPE html>
 <header><div class="caixa">
   <div class="linha1">
     <h1>Eventos das prefeituras · MA e PI</h1>
-    <button id="nuvem" class="nuvem" type="button" title="Sincronização: toque para sincronizar agora" aria-label="Sincronizar">☁</button>
-  </div>
-  <p class="sub">Posts do Instagram das prefeituras que parecem anunciar eventos · atualizado em __ATUALIZADO__</p>
-  <input id="busca" type="search" placeholder="Buscar cidade, evento, atração…">
-  <div class="filtros">
-    <select id="uf" aria-label="Estado"><option value="">MA e PI</option><option>MA</option><option>PI</option></select>
-    <select id="dias" aria-label="Período do post"><option value="7">7 dias</option><option value="15">15 dias</option><option value="30" selected>30 dias</option></select>
-    <select id="nivel" aria-label="Classificação"><option value="prov">Prováveis</option><option value="todos">Prováveis + duvidosos</option><option value="duv">Só duvidosos</option></select>
-    <select id="rev" aria-label="Revisão"><option value="padrao">Ocultar "não é"</option><option value="pendentes">Não revisados</option><option value="sim">Só "é evento"</option><option value="nao">Só "não é"</option><option value="tudo">Todos</option></select>
     <details class="menu" id="menu-relatorio">
       <summary>📄 Relatório ▾</summary>
       <div class="itens">
         <button id="rel-eventos" type="button">Marcados como evento (.csv)</button>
       </div>
     </details>
+    <button id="nuvem" class="nuvem" type="button" title="Sincronização: toque para sincronizar agora" aria-label="Sincronizar">☁</button>
+  </div>
+  <p class="sub"><span class="desc">Posts do Instagram das prefeituras que parecem anunciar eventos · </span>atualizado em __ATUALIZADO__</p>
+  <input id="busca" type="search" placeholder="Buscar cidade, evento, atração…">
+  <div class="filtros">
+    <select id="uf" aria-label="Estado"><option value="">MA e PI</option><option>MA</option><option>PI</option></select>
+    <select id="dias" aria-label="Período do post"><option value="7">7 dias</option><option value="15">15 dias</option><option value="30" selected>30 dias</option></select>
+    <select id="nivel" aria-label="Classificação"><option value="prov">Prováveis</option><option value="todos">Prováveis + duvidosos</option><option value="duv">Só duvidosos</option></select>
+    <select id="rev" aria-label="Revisão"><option value="padrao">Ocultar "não é"</option><option value="pendentes">Não revisados</option><option value="sim">Só "é evento"</option><option value="nao">Só "não é"</option><option value="tudo">Todos</option></select>
   </div>
 </div></header>
 <main class="caixa">
