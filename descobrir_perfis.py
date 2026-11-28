@@ -29,7 +29,7 @@ CAMPOS = ["uf", "municipio", "instagram", "status", "ultimo_post", "seguidores",
 DIAS_ATIVO = 120
 # Modo revisar: tenta de novo, com muito mais variações de nome, as prefeituras "nao_encontrado" e "parado".
 REVISAR = os.getenv("REVISAR", "") == "1"
-MAX_EXTRAS = int(os.getenv("MAX_EXTRAS", "25"))
+MAX_EXTRAS = int(os.getenv("MAX_EXTRAS", "40"))
 NAO_PERFIS = {"p", "reel", "reels", "stories", "explore", "tv", "accounts", "share"}
 
 
@@ -112,8 +112,8 @@ def menciona_estado(dados, uf):
     return por_extenso in norm or re.search(rf"(^|[\s\-/–(,]){sigla}($|[\s.,)/!])", bruto) is not None
 
 
-def padroes_extras(cidade, uf):
-    """Variações mais raras, usadas no modo revisar (ex.: prefamarantemaranhao, prefdeamapadoma)."""
+def padroes_extras_v1(cidade, uf):
+    """Versão usada na 1ª revisão (mantida só para saber quais @ já foram testados)."""
     u = uf.lower()
     por_extenso, sigla = ESTADO[uf]
     palavras = [slug(p) for p in re.split(r"[\s\-']+", cidade) if slug(p)]
@@ -149,6 +149,77 @@ def padroes_extras(cidade, uf):
                 if handle_valido(h) and h not in candidatos:
                     candidatos.append(h)
     ja = set(padroes(cidade, uf))
+    return [h for h in candidatos if h not in ja][:25]
+
+
+ABREVIACOES = {"presidente": ["pres", "pres_"], "governador": ["gov", "gov_"], "senador": ["sen"],
+               "sao": ["s", "sao"], "santa": ["sta"], "santo": ["sto"], "nossa": ["ns"], "monsenhor": ["mons"],
+               "coronel": ["cel"], "doutor": ["dr"], "padre": ["pe"], "dom": ["d"]}
+
+
+def padroes_extras(cidade, uf):
+    """Variações usadas no modo revisar, na ordem do mais provável para o menos provável.
+    Casos reais que guiaram a ordem: prefeituradeaxixa_, prefdeamapadoma, prefamarantemaranhao,
+    prefeituradepedreiras_oficial, presdutrama, prefeiturapassagemfranca, prefeituracapinzaldonorte_."""
+    u = uf.lower()
+    por_extenso, sigla = ESTADO[uf]
+    palavras = [slug(p) for p in re.split(r"[\s\-']+", cidade) if slug(p)]
+    sem_conectivos = "".join(p for p in palavras if p not in CONECTIVOS)
+    cheio = "".join(palavras)
+    base_pal = palavras[:]
+    if base_pal and base_pal[-1] == por_extenso:  # tira o "do Maranhão" / "do Piauí" do fim
+        base_pal = base_pal[:-1]
+        if base_pal and base_pal[-1] in CONECTIVOS:
+            base_pal = base_pal[:-1]
+    base = "".join(base_pal)
+    base_sc = "".join(p for p in base_pal if p not in CONECTIVOS)
+
+    nomes = []
+    # ordem tirada dos @ reais achados: nome+sigla é o mais comum (lagoagrandema, castelopi, saomateusma)
+    for n in (base + sigla, cheio, base + "do" + sigla, base, base_sc + por_extenso, sem_conectivos,
+              base_sc + sigla, base + "do" + por_extenso, base_sc):
+        if n and n not in nomes:
+            nomes.append(n)
+    # nomes abreviados: Presidente Dutra -> presdutra; São Mateus -> smateus; Santa Inês -> staines
+    abreviados = []
+    if base_pal and base_pal[0] in ABREVIACOES:
+        resto = "".join(p for p in base_pal[1:] if p not in CONECTIVOS)
+        for ab in ABREVIACOES[base_pal[0]]:
+            for n in (ab + resto + sigla, ab + resto):
+                if n not in abreviados and n not in nomes:
+                    abreviados.append(n)
+
+    candidatos = []
+
+    def add(h):
+        if handle_valido(h) and h not in candidatos:
+            candidatos.append(h)
+
+    for n in nomes[:4]:  # 1) prefixos mais comuns, sem nada ou com "_" no fim
+        for pre in ("prefeiturade", "prefeitura", "pref"):
+            for suf in ("", "_"):
+                add(f"{pre}{n}{suf}")
+    for n in abreviados:  # 2) abreviações, com e sem prefixo (presdutrama)
+        add(n)
+        add(f"pref{n}")
+        add(f"prefeitura{n}")
+    for n in nomes[:4]:  # 3) prefde / pm (prefdemaranhaozinho, pmcaldeiraogrande)
+        for pre in ("prefde", "pm"):
+            add(f"{pre}{n}")
+    for n in nomes[1:4]:  # 4) "_oficial" no fim (prefeituradepedreiras_oficial)
+        for pre in ("prefeiturade", "prefeitura"):
+            add(f"{pre}{n}_oficial")
+            add(f"{pre}{n}oficial")
+    for n in nomes[4:]:  # 5) outras formas do nome
+        for pre in ("prefeiturade", "prefeitura", "pref", "prefde"):
+            for suf in ("", "_"):
+                add(f"{pre}{n}{suf}")
+    for n in nomes:  # 6) formas raras
+        for pre in ("prefeiturade", "prefeitura", "pref", "prefde", "pm", "pmde", "prefeituramunicipalde",
+                    "prefeitura_", "prefeiturade_"):
+            for suf in ("", "_", "_" + u, "." + u, "_oficial"):
+                add(f"{pre}{n}{suf}")
+    ja = set(padroes(cidade, uf))
     return [h for h in candidatos if h not in ja][:MAX_EXTRAS]
 
 
@@ -171,14 +242,18 @@ def main():
         chave = (uf, cidade)
         ant = anteriores.get(chave)
         revisar_esta = REVISAR and (not ant or (ant.get("status") in ("nao_encontrado", "parado")
-                                                and ant.get("fonte") != "revisao"))
+                                                and ant.get("fonte") != "revisao2"))
         if ant and ant.get("status") in ("ok", "manual", "nao_encontrado", "parado") and not revisar_esta:
             linhas.append(ant)
             continue
 
         print(f"[{i}/{len(municipios)}] {cidade}/{uf}" + (" (revisão)" if revisar_esta else ""))
         candidatos = []
-        if revisar_esta and ant:
+        if revisar_esta and ant and ant.get("fonte") == "revisao":
+            # já passou pela 1ª revisão: testa só as formas novas
+            ja_testados = set(padroes_extras_v1(cidade, uf))
+            fontes = [h for h in padroes_extras(cidade, uf) if h not in ja_testados]
+        elif revisar_esta and ant:
             # os padrões básicos já foram testados na primeira rodada
             fontes = links_do_site(cidade, uf) + padroes_extras(cidade, uf)
         elif revisar_esta:
@@ -223,7 +298,7 @@ def main():
         linha = {"uf": uf, "municipio": cidade, "verificado_em": datetime.now().date().isoformat()}
         linha.update(melhor or {"instagram": "", "status": "nao_encontrado"})
         if revisar_esta:
-            linha["fonte"] = "revisao"  # marca como revisada, para poder retomar se a rodada parar no meio
+            linha["fonte"] = "revisao2"  # marca como revisada, para poder retomar se a rodada parar no meio
         print(f"   -> {linha['status']} @{linha['instagram']} (último post {linha.get('ultimo_post', '')})")
         linhas.append(linha)
         salvar(linhas + [v for k, v in anteriores.items() if k not in {(l["uf"], l["municipio"]) for l in linhas}])
