@@ -1,0 +1,48 @@
+name: Coleta diária de eventos
+
+on:
+  schedule:
+    - cron: "17 9 * * *"   # todo dia às 06:17 de Fortaleza (09:17 UTC)
+  workflow_dispatch:
+    inputs:
+      tarefa:
+        description: "O que rodar"
+        type: choice
+        options: [coletar, descobrir_perfis]
+        default: coletar
+
+permissions:
+  contents: write
+
+jobs:
+  rodar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+
+      - name: Executar
+        env:
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          INTERVALO_SEGUNDOS: "4"
+        run: |
+          if [ "${{ github.event.inputs.tarefa }}" = "descobrir_perfis" ]; then
+            python descobrir_perfis.py
+          else
+            python coletar.py
+          fi
+
+      - name: Salvar resultados no repositório
+        if: always()
+        run: |
+          git config user.name "robo-eventos"
+          git config user.email "robo-eventos@users.noreply.github.com"
+          for f in perfis.csv dados.db eventos.csv eventos.xlsx; do [ -f "$f" ] && git add "$f"; done
+          git diff --cached --quiet || git commit -m "Atualização automática $(date +%F)"
+          git push
