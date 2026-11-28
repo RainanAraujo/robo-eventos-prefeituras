@@ -31,6 +31,9 @@ PAGINA = r"""<!DOCTYPE html>
   .filtros input { flex:1 1 240px; }
   #exportar { font:inherit; padding:8px 12px; border:1px solid var(--marca); color:var(--marca); background:#fff; border-radius:8px; cursor:pointer; font-weight:600; }
   #exportar:disabled { opacity:.4; cursor:default; }
+  #importar { font:inherit; padding:8px 12px; border:1px solid var(--linha); color:var(--tinta); background:#fff; border-radius:8px; cursor:pointer; }
+  .aviso { background:#e3f5e9; color:var(--sim); border-radius:8px; padding:8px 12px; margin:0 0 10px; font-size:14px; }
+  .aviso.erro { background:#fde8e6; color:var(--nao); }
   main { padding:16px; }
   .contagem { color:var(--suave); font-size:14px; margin:0 0 10px; }
   .card { background:#fff; border:1px solid var(--linha); border-left:4px solid var(--linha); border-radius:10px; padding:14px 16px; margin-bottom:10px; }
@@ -67,10 +70,13 @@ PAGINA = r"""<!DOCTYPE html>
     <select id="dias"><option value="7">Postados nos últimos 7 dias</option><option value="15">Últimos 15 dias</option><option value="30" selected>Últimos 30 dias</option></select>
     <select id="nivel"><option value="prov">Só prováveis eventos</option><option value="todos">Prováveis + duvidosos</option><option value="duv">Só duvidosos</option></select>
     <button id="exportar" type="button">⬇ Exportar marcações</button>
+    <button id="importar" type="button">⬆ Importar marcações</button>
+    <input id="arquivo" type="file" accept=".csv,text/csv" hidden>
     <select id="rev"><option value="padrao">Esconder os marcados "não é"</option><option value="pendentes">Só os não revisados</option><option value="sim">Só os marcados "é evento"</option><option value="nao">Só os marcados "não é"</option><option value="tudo">Mostrar tudo</option></select>
   </div>
 </div></header>
 <main class="caixa">
+  <p class="aviso" id="aviso" hidden></p>
   <p class="contagem" id="contagem"></p>
   <div id="lista"></div>
 </main>
@@ -96,6 +102,64 @@ function marcar(i, valor) {
     provavel: e.provavel, legenda: (e.legenda || "").slice(0, 1500) };
   guardar();
   desenhar();
+}
+function lerCSV(texto) {
+  // CSV separado por ";" ou ",", com campos entre aspas ("" dentro = aspas)
+  texto = texto.replace(/^\ufeff/, "");
+  const sep = (texto.split("\n")[0].match(/;/g) || []).length >= (texto.split("\n")[0].match(/,/g) || []).length ? ";" : ",";
+  const linhas = []; let campo = "", linha = [], aspas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (aspas) {
+      if (c === '"' && texto[i + 1] === '"') { campo += '"'; i++; }
+      else if (c === '"') aspas = false;
+      else campo += c;
+    } else if (c === '"') aspas = true;
+    else if (c === sep) { linha.push(campo); campo = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && texto[i + 1] === "\n") i++;
+      linha.push(campo); campo = "";
+      if (linha.some(x => x !== "")) linhas.push(linha);
+      linha = [];
+    } else campo += c;
+  }
+  linha.push(campo);
+  if (linha.some(x => x !== "")) linhas.push(linha);
+  return linhas;
+}
+function avisar(msg, erro) {
+  const el = document.getElementById("aviso");
+  el.textContent = msg; el.className = "aviso" + (erro ? " erro" : ""); el.hidden = false;
+  clearTimeout(avisar.t); avisar.t = setTimeout(() => { el.hidden = true; }, 8000);
+}
+function importar(texto) {
+  const linhas = lerCSV(texto);
+  if (linhas.length < 2) return avisar("Arquivo vazio ou em formato desconhecido.", true);
+  const cab = linhas[0].map(c => semAcento(c.trim()));
+  const col = nome => cab.indexOf(nome);
+  const iM = col("marcacao"), iL = col("link");
+  if (iM < 0 || iL < 0) return avisar('Este arquivo não parece ter vindo do botão "Exportar marcações" (faltam as colunas marcacao e link).', true);
+  const pega = (l, nome) => { const i = col(nome); return i >= 0 ? (l[i] || "").trim() : ""; };
+  let novas = 0, trocadas = 0, ignoradas = 0;
+  for (const l of linhas.slice(1)) {
+    const link = (l[iL] || "").trim();
+    const m = semAcento(l[iM] || "");
+    const v = m.startsWith("e evento") || m === "sim" ? "sim" : (m.startsWith("nao") ? "nao" : "");
+    if (!link || !v) { ignoradas++; continue; }
+    const antes = marcaDe(link);
+    if (antes === v) continue;
+    if (antes) trocadas++; else novas++;
+    const e = EVENTOS.find(x => x.link === link) || {};
+    marcas[link] = { v, quando: pega(l, "marcado_em") || new Date().toLocaleString("pt-BR"),
+      uf: e.uf || pega(l, "uf"), municipio: e.municipio || pega(l, "municipio"), instagram: e.instagram || pega(l, "instagram"),
+      data: e.data || pega(l, "postado_em"), nota: e.nota ?? pega(l, "nota"), termos: e.termos ?? pega(l, "palavras_chave"),
+      datas: e.datas ?? pega(l, "datas_citadas"), provavel: e.provavel ?? pega(l, "classificacao_robo") === "provável",
+      legenda: (e.legenda || pega(l, "legenda")).slice(0, 1500) };
+  }
+  guardar();
+  desenhar();
+  avisar(`Importado: ${novas} marcações novas` + (trocadas ? `, ${trocadas} alteradas` : "") +
+         (ignoradas ? `, ${ignoradas} linhas ignoradas` : "") + ".");
 }
 function exportar() {
   const col = ["marcacao", "marcado_em", "uf", "municipio", "instagram", "postado_em", "nota", "classificacao_robo",
@@ -158,6 +222,14 @@ function desenhar() {
 }
 ["busca", "uf", "dias", "nivel", "rev"].forEach(id => document.getElementById(id).addEventListener("input", desenhar));
 document.getElementById("exportar").addEventListener("click", exportar);
+document.getElementById("importar").addEventListener("click", () => document.getElementById("arquivo").click());
+document.getElementById("arquivo").addEventListener("change", ev => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  const leitor = new FileReader();
+  leitor.onload = () => { importar(String(leitor.result)); ev.target.value = ""; };
+  leitor.readAsText(f, "utf-8");
+});
 desenhar();
 </script>
 </body>
