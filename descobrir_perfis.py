@@ -27,6 +27,9 @@ ARQ = "perfis.csv"
 SEMENTE = "perfis_semente.csv"
 CAMPOS = ["uf", "municipio", "instagram", "status", "ultimo_post", "seguidores", "fonte", "verificado_em"]
 DIAS_ATIVO = 120
+# Modo revisar: tenta de novo, com muito mais variações de nome, as prefeituras "nao_encontrado" e "parado".
+REVISAR = os.getenv("REVISAR", "") == "1"
+MAX_EXTRAS = int(os.getenv("MAX_EXTRAS", "40"))
 NAO_PERFIS = {"p", "reel", "reels", "stories", "explore", "tv", "accounts", "share"}
 
 
@@ -84,6 +87,45 @@ def padroes(cidade, uf):
     ]
 
 
+CONECTIVOS = {"do", "da", "de", "dos", "das", "e"}
+ESTADO = {"MA": ("maranhao", "ma"), "PI": ("piaui", "pi")}
+
+
+def padroes_extras(cidade, uf):
+    """Variações mais raras, usadas no modo revisar (ex.: prefamarantemaranhao, prefdeamapadoma)."""
+    u = uf.lower()
+    por_extenso, sigla = ESTADO[uf]
+    palavras = [slug(p) for p in re.split(r"[\s\-']+", cidade) if slug(p)]
+    sem_conectivos = "".join(p for p in palavras if p not in CONECTIVOS)
+    cheio = "".join(palavras)
+    # nome sem o "do Maranhão" / "do Piauí" do fim
+    base_pal = palavras[:]
+    if base_pal and base_pal[-1] == por_extenso:
+        base_pal = base_pal[:-1]
+        if base_pal and base_pal[-1] in CONECTIVOS:
+            base_pal = base_pal[:-1]
+    base = "".join(base_pal)
+    base_sc = "".join(p for p in base_pal if p not in CONECTIVOS)
+
+    nomes = []
+    for n in (cheio, sem_conectivos, base, base_sc, base + "do" + sigla, base_sc + sigla,
+              base + sigla, base_sc + por_extenso, base + "do" + por_extenso):
+        if n and n not in nomes:
+            nomes.append(n)
+    prefixos = ["pref", "prefde", "prefeitura", "prefeiturade", "pm", "pmde", "prefeituramunicipalde",
+                "prefeitura_", "prefeiturade_", "prefeitura.de."]
+    sufixos = ["", u, "oficial", "_" + u, "." + u]
+    candidatos = []
+    for suf in sufixos:
+        for pre in prefixos:
+            for n in nomes:
+                h = f"{pre}{n}{suf}"
+                if handle_valido(h) and h not in candidatos:
+                    candidatos.append(h)
+    ja = set(padroes(cidade, uf))
+    return [h for h in candidatos if h not in ja][:MAX_EXTRAS]
+
+
 def data_ultimo_post(dados):
     datas = [m.get("timestamp") for m in dados.get("media", []) if m.get("timestamp")]
     return max(datas)[:10] if datas else ""
@@ -102,18 +144,31 @@ def main():
     for i, (uf, cidade) in enumerate(municipios, 1):
         chave = (uf, cidade)
         ant = anteriores.get(chave)
-        if ant and ant.get("status") in ("ok", "manual", "nao_encontrado", "parado"):
+        revisar_esta = REVISAR and (not ant or (ant.get("status") in ("nao_encontrado", "parado")
+                                                and ant.get("fonte") != "revisao"))
+        if ant and ant.get("status") in ("ok", "manual", "nao_encontrado", "parado") and not revisar_esta:
             linhas.append(ant)
             continue
 
-        print(f"[{i}/{len(municipios)}] {cidade}/{uf}")
+        print(f"[{i}/{len(municipios)}] {cidade}/{uf}" + (" (revisão)" if revisar_esta else ""))
         candidatos = []
-        for h in [(semente.get(chave) or {}).get("instagram", "")] + links_do_site(cidade, uf) + padroes(cidade, uf):
+        if revisar_esta and ant:
+            # os padrões básicos já foram testados na primeira rodada
+            fontes = links_do_site(cidade, uf) + padroes_extras(cidade, uf)
+        elif revisar_esta:
+            fontes = ([(semente.get(chave) or {}).get("instagram", "")] + links_do_site(cidade, uf)
+                      + padroes(cidade, uf) + padroes_extras(cidade, uf))
+        else:
+            fontes = [(semente.get(chave) or {}).get("instagram", "")] + links_do_site(cidade, uf) + padroes(cidade, uf)
+        for h in fontes:
             h = (h or "").strip().lstrip("@").lower()
             if handle_valido(h) and h not in candidatos:
                 candidatos.append(h)
 
         melhor = None
+        if revisar_esta and ant and ant.get("status") == "parado":
+            # se nada melhor aparecer, fica a conta parada que já tínhamos
+            melhor = {k: ant.get(k, "") for k in ("instagram", "ultimo_post", "seguidores", "status")}
         for h in candidatos:
             try:
                 dados = perfil(h, n_posts=3)
@@ -138,6 +193,8 @@ def main():
 
         linha = {"uf": uf, "municipio": cidade, "verificado_em": datetime.now().date().isoformat()}
         linha.update(melhor or {"instagram": "", "status": "nao_encontrado"})
+        if revisar_esta:
+            linha["fonte"] = "revisao"  # marca como revisada, para poder retomar se a rodada parar no meio
         print(f"   -> {linha['status']} @{linha['instagram']} (último post {linha.get('ultimo_post', '')})")
         linhas.append(linha)
         salvar(linhas + [v for k, v in anteriores.items() if k not in {(l["uf"], l["municipio"]) for l in linhas}])

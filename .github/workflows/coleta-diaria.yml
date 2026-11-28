@@ -8,7 +8,7 @@ on:
       tarefa:
         description: "O que rodar"
         type: choice
-        options: [coletar, descobrir_perfis]
+        options: [coletar, descobrir_perfis, revisar_perfis]
         default: coletar
 
 permissions:
@@ -35,6 +35,8 @@ jobs:
         run: |
           if [ "${{ github.event.inputs.tarefa }}" = "descobrir_perfis" ]; then
             python descobrir_perfis.py
+          elif [ "${{ github.event.inputs.tarefa }}" = "revisar_perfis" ]; then
+            REVISAR=1 python descobrir_perfis.py
           else
             python coletar.py
           fi
@@ -44,7 +46,7 @@ jobs:
         run: |
           git config user.name "robo-eventos"
           git config user.email "robo-eventos@users.noreply.github.com"
-          for f in perfis.csv dados.db eventos.csv eventos.xlsx docs/index.html; do [ -f "$f" ] && git add "$f"; done
+          for f in perfis.csv perfis_extras.csv dados.db eventos.csv eventos.xlsx docs/index.html; do [ -f "$f" ] && git add "$f"; done
           git diff --cached --quiet || git commit -m "Atualização automática $(date +%F)"
           git pull --rebase -X theirs origin main || true
           git push
