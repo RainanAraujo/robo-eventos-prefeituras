@@ -29,6 +29,8 @@ PAGINA = r"""<!DOCTYPE html>
   .filtros { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
   .filtros input, .filtros select { font:inherit; padding:8px 10px; border:1px solid var(--linha); border-radius:8px; background:#fff; }
   .filtros input { flex:1 1 240px; }
+  #exportar { font:inherit; padding:8px 12px; border:1px solid var(--marca); color:var(--marca); background:#fff; border-radius:8px; cursor:pointer; font-weight:600; }
+  #exportar:disabled { opacity:.4; cursor:default; }
   main { padding:16px; }
   .contagem { color:var(--suave); font-size:14px; margin:0 0 10px; }
   .card { background:#fff; border:1px solid var(--linha); border-left:4px solid var(--linha); border-radius:10px; padding:14px 16px; margin-bottom:10px; }
@@ -64,6 +66,7 @@ PAGINA = r"""<!DOCTYPE html>
     <select id="uf"><option value="">MA e PI</option><option>MA</option><option>PI</option></select>
     <select id="dias"><option value="7">Postados nos últimos 7 dias</option><option value="15">Últimos 15 dias</option><option value="30" selected>Últimos 30 dias</option></select>
     <select id="nivel"><option value="prov">Só prováveis eventos</option><option value="todos">Prováveis + duvidosos</option><option value="duv">Só duvidosos</option></select>
+    <button id="exportar" type="button">⬇ Exportar marcações</button>
     <select id="rev"><option value="padrao">Esconder os marcados "não é"</option><option value="pendentes">Só os não revisados</option><option value="sim">Só os marcados "é evento"</option><option value="nao">Só os marcados "não é"</option><option value="tudo">Mostrar tudo</option></select>
   </div>
 </div></header>
@@ -84,18 +87,38 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;
 const semAcento = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const val = id => document.getElementById(id).value;
 
+const marcaDe = link => { const m = marcas[link]; return m ? (typeof m === "string" ? m : m.v) : undefined; };
 function marcar(i, valor) {
-  const link = EVENTOS[i].link;
-  if (marcas[link] === valor) delete marcas[link]; else marcas[link] = valor;
+  const e = EVENTOS[i];
+  if (marcaDe(e.link) === valor) delete marcas[e.link];
+  else marcas[e.link] = { v: valor, quando: new Date().toLocaleString("pt-BR"), uf: e.uf, municipio: e.municipio,
+    instagram: e.instagram, data: e.data, nota: e.nota, termos: e.termos, datas: e.datas,
+    provavel: e.provavel, legenda: (e.legenda || "").slice(0, 1500) };
   guardar();
   desenhar();
+}
+function exportar() {
+  const col = ["marcacao", "marcado_em", "uf", "municipio", "instagram", "postado_em", "nota", "classificacao_robo",
+               "palavras_chave", "datas_citadas", "link", "legenda"];
+  const csv = v => '"' + String(v ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ") + '"';
+  const linhas = Object.entries(marcas).map(([link, m]) => {
+    const e = typeof m === "string" ? (EVENTOS.find(x => x.link === link) || {}) : m;
+    const v = typeof m === "string" ? m : m.v;
+    return [v === "sim" ? "é evento" : "não é", m.quando || "", e.uf, e.municipio, e.instagram, e.data, e.nota,
+            e.provavel ? "provável" : "duvidoso", e.termos, e.datas, link, e.legenda].map(csv).join(";");
+  });
+  const blob = new Blob(["\ufeff" + [col.join(";"), ...linhas].join("\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "marcacoes-eventos-" + new Date().toISOString().slice(0, 10) + ".csv";
+  document.body.appendChild(a); a.click(); a.remove();
 }
 function desenhar() {
   const q = semAcento(val("busca").trim()), uf = val("uf"), nivel = val("nivel"), rev = val("rev");
   const limite = new Date(Date.now() - (+val("dias")) * 864e5).toISOString().slice(0, 10);
   const itens = [];
   EVENTOS.forEach((e, i) => {
-    const m = marcas[e.link];
+    const m = marcaDe(e.link);
     if (uf && e.uf !== uf) return;
     if (e.data < limite) return;
     if (nivel === "prov" && !e.provavel && m !== "sim") return;
@@ -106,7 +129,10 @@ function desenhar() {
     if (q && !semAcento([e.municipio, e.evento, e.atracoes, e.local, e.termos, e.legenda].join(" ")).includes(q)) return;
     itens.push([e, i, m]);
   });
-  const revisados = EVENTOS.filter(e => marcas[e.link]).length;
+  const revisados = Object.keys(marcas).length;
+  const bt = document.getElementById("exportar");
+  bt.disabled = revisados === 0;
+  bt.textContent = "⬇ Exportar marcações (" + revisados + ")";
   document.getElementById("contagem").textContent =
     itens.length + (itens.length === 1 ? " post" : " posts") + " · " + revisados + " revisados no total";
   document.getElementById("lista").innerHTML = itens.length ? itens.map(([e, i, m]) => `
@@ -131,6 +157,7 @@ function desenhar() {
     </article>`).join("") : '<p class="vazio">Nenhum post com esses filtros.</p>';
 }
 ["busca", "uf", "dias", "nivel", "rev"].forEach(id => document.getElementById(id).addEventListener("input", desenhar));
+document.getElementById("exportar").addEventListener("click", exportar);
 desenhar();
 </script>
 </body>

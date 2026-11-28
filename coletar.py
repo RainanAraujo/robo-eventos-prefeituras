@@ -200,7 +200,7 @@ def montar_saida(db):
                 "uf": uf, "municipio": mun, "instagram": ig, "data": ts[:10], "evento": ia.get("nome", ""),
                 "datas": ia.get("datas") or datas, "local": ia.get("local", ""), "atracoes": ia.get("atracoes", ""),
                 "termos": termos, "link": link, "legenda": (leg or "")[:1500],
-                "provavel": nota >= NOTA_MINIMA})
+                "provavel": nota >= NOTA_MINIMA, "nota": nota})
         site_publico.gerar(posts_site)
     except Exception as e:  # o site é um extra: se falhar, a planilha sai do mesmo jeito
         print(f"Página pública não foi gerada: {e}")
