@@ -22,7 +22,13 @@ PAGINA = r"""<!DOCTYPE html>
           --ma:#b4541a; --pi:#0d7a5f; --sim:#17803d; --nao:#b42318; --duv:#8a6d00; }
   * { box-sizing: border-box; }
   body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--tinta); background:var(--fundo); }
-  header { background:#fff; border-bottom:1px solid var(--linha); padding:12px 16px 10px; position:sticky; top:0; z-index:2; }
+  header { background:#fff; border-bottom:1px solid var(--linha); padding:12px 16px 10px; position:relative; z-index:2; }
+  header.flutuante { position:fixed; top:0; left:0; right:0; z-index:10; box-shadow:0 8px 24px rgba(0,0,0,.15);
+                     max-height:85vh; overflow:auto; padding-right:62px; }
+  .abrir-menu { position:fixed; top:10px; right:10px; z-index:11; width:44px; height:44px; border-radius:50%; border:0;
+                background:var(--marca); color:#fff; font-size:20px; line-height:1; cursor:pointer;
+                box-shadow:0 4px 14px rgba(0,0,0,.25); display:none; }
+  .abrir-menu.mostrar { display:block; }
   .caixa { max-width:1100px; margin:0 auto; }
   h1 { margin:0; font-size:19px; line-height:1.25; }
   .sub { color:var(--suave); margin:2px 0 8px; font-size:12.5px; }
@@ -122,6 +128,8 @@ PAGINA = r"""<!DOCTYPE html>
     <select id="rev" aria-label="Revisão"><option value="padrao">Ocultar "não é"</option><option value="pendentes">Não revisados</option><option value="sim">Só "é evento"</option><option value="nao">Só "não é"</option><option value="tudo">Todos</option></select>
   </div>
 </div></header>
+<div id="espaco-cabecalho"></div>
+<button id="abrir-menu" class="abrir-menu" type="button" aria-label="Mostrar filtros" title="Mostrar filtros">☰</button>
 <main class="caixa">
   <p class="aviso" id="aviso" hidden></p>
   <p class="contagem" id="contagem"></p>
@@ -330,6 +338,28 @@ async function usarChave(t) {
   }
 }
 const MSG_CHAVE_RUIM = "Essa chave não funcionou: ela precisa dar acesso de escrita (Contents: Read and write) a " + REPO + ".";
+// cabeçalho: rola com a página; quando some, o botão ☰ mostra/recolhe por cima do conteúdo
+const cab = document.querySelector("header"), btMenu = document.getElementById("abrir-menu"),
+      espaco = document.getElementById("espaco-cabecalho");
+let flutuando = false;
+function alturaCab() { return flutuando ? parseFloat(espaco.style.height) || 0 : cab.offsetHeight; }
+function flutuar(sim) {
+  if (sim === flutuando) return;
+  const h = cab.offsetHeight;
+  flutuando = sim;
+  espaco.style.height = sim ? h + "px" : "0px";  // guarda o lugar para a página não pular
+  cab.classList.toggle("flutuante", sim);
+  btMenu.textContent = sim ? "✕" : "☰";
+  btMenu.setAttribute("aria-label", sim ? "Recolher filtros" : "Mostrar filtros");
+  btMenu.title = btMenu.getAttribute("aria-label");
+}
+function aoRolar() {
+  const passou = window.scrollY > alturaCab() - 10;
+  btMenu.classList.toggle("mostrar", passou);
+  if (!passou) flutuar(false);
+}
+window.addEventListener("scroll", aoRolar, { passive: true });
+btMenu.addEventListener("click", () => flutuar(!flutuando));
 // botão ☁: mostra o estado e, ao tocar, sincroniza na hora
 document.getElementById("nuvem").addEventListener("click", () => sincronizar());
 // tela de entrada: aparece quando o aparelho ainda não tem chave
