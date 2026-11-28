@@ -32,6 +32,13 @@ PAGINA = r"""<!DOCTYPE html>
   #exportar { font:inherit; padding:8px 12px; border:1px solid var(--marca); color:var(--marca); background:#fff; border-radius:8px; cursor:pointer; font-weight:600; }
   #exportar:disabled { opacity:.4; cursor:default; }
   #importar { font:inherit; padding:8px 12px; border:1px solid var(--linha); color:var(--tinta); background:#fff; border-radius:8px; cursor:pointer; }
+  .menu { position:relative; }
+  .menu summary { list-style:none; font:inherit; padding:8px 12px; border:1px solid var(--marca); background:var(--marca); color:#fff; border-radius:8px; cursor:pointer; font-weight:600; user-select:none; }
+  .menu summary::-webkit-details-marker { display:none; }
+  .menu .itens { position:absolute; z-index:5; top:calc(100% + 4px); left:0; min-width:240px; background:#fff; border:1px solid var(--linha); border-radius:8px; box-shadow:0 6px 20px rgba(0,0,0,.12); padding:4px; }
+  .menu .itens button { display:block; width:100%; text-align:left; font:inherit; padding:8px 10px; border:0; background:none; border-radius:6px; cursor:pointer; }
+  .menu .itens button:hover { background:var(--fundo); }
+  .menu .itens button:disabled { opacity:.4; cursor:default; }
   .aviso { background:#e3f5e9; color:var(--sim); border-radius:8px; padding:8px 12px; margin:0 0 10px; font-size:14px; }
   .aviso.erro { background:#fde8e6; color:var(--nao); }
   main { padding:16px; }
@@ -69,9 +76,15 @@ PAGINA = r"""<!DOCTYPE html>
     <select id="uf"><option value="">MA e PI</option><option>MA</option><option>PI</option></select>
     <select id="dias"><option value="7">Postados nos últimos 7 dias</option><option value="15">Últimos 15 dias</option><option value="30" selected>Últimos 30 dias</option></select>
     <select id="nivel"><option value="prov">Só prováveis eventos</option><option value="todos">Prováveis + duvidosos</option><option value="duv">Só duvidosos</option></select>
+    <details class="menu" id="menu-relatorio">
+      <summary>📄 Relatório ▾</summary>
+      <div class="itens">
+        <button id="rel-eventos" type="button">Marcados como evento (.csv)</button>
+      </div>
+    </details>
     <button id="exportar" type="button">⬇ Exportar marcações</button>
     <button id="importar" type="button">⬆ Importar marcações</button>
-    <input id="arquivo" type="file" accept=".csv,text/csv" hidden>
+    <input id="arquivo" type="file" accept=".json,application/json,.csv,text/csv" hidden>
     <select id="rev"><option value="padrao">Esconder os marcados "não é"</option><option value="pendentes">Só os não revisados</option><option value="sim">Só os marcados "é evento"</option><option value="nao">Só os marcados "não é"</option><option value="tudo">Mostrar tudo</option></select>
   </div>
 </div></header>
@@ -81,7 +94,7 @@ PAGINA = r"""<!DOCTYPE html>
   <div id="lista"></div>
 </main>
 <footer>Lista gerada automaticamente a partir das legendas dos posts. Confirme datas e detalhes no post original.<br>
-Suas marcações ("é evento" / "não é") ficam salvas só neste navegador.</footer>
+Suas marcações ("é evento" / "não é") ficam salvas só neste navegador. Use "Exportar" e "Importar" para levá-las a outro aparelho.</footer>
 <script>
 const EVENTOS = __DADOS__;
 const CHAVE = "eventos-prefeituras-marcacoes";
@@ -133,15 +146,29 @@ function avisar(msg, erro) {
   clearTimeout(avisar.t); avisar.t = setTimeout(() => { el.hidden = true; }, 8000);
 }
 function importar(texto) {
+  let json = null;
+  try { json = JSON.parse(texto.replace(/^\ufeff/, "")); } catch (e) {}
+  if (json) {
+    const lista = Array.isArray(json) ? json : json.marcacoes;
+    if (!Array.isArray(lista)) return avisar('Este arquivo não parece ter vindo do botão "Exportar marcações".', true);
+    const cab = ["marcacao", "marcado_em", "uf", "municipio", "instagram", "postado_em", "nota", "classificacao_robo",
+                 "palavras_chave", "datas_citadas", "link", "legenda"];
+    return aplicarLinhas(cab, lista.map(r => cab.map(c => c === "marcacao"
+      ? (r.marcacao === "sim" ? "é evento" : r.marcacao === "nao" ? "não é" : String(r.marcacao || ""))
+      : String(r[c] ?? ""))));
+  }
   const linhas = lerCSV(texto);
   if (linhas.length < 2) return avisar("Arquivo vazio ou em formato desconhecido.", true);
-  const cab = linhas[0].map(c => semAcento(c.trim()));
+  return aplicarLinhas(linhas[0], linhas.slice(1));
+}
+function aplicarLinhas(cabecalho, corpo) {
+  const cab = cabecalho.map(c => semAcento(c.trim()));
   const col = nome => cab.indexOf(nome);
   const iM = col("marcacao"), iL = col("link");
   if (iM < 0 || iL < 0) return avisar('Este arquivo não parece ter vindo do botão "Exportar marcações" (faltam as colunas marcacao e link).', true);
   const pega = (l, nome) => { const i = col(nome); return i >= 0 ? (l[i] || "").trim() : ""; };
   let novas = 0, trocadas = 0, ignoradas = 0;
-  for (const l of linhas.slice(1)) {
+  for (const l of corpo) {
     const link = (l[iL] || "").trim();
     const m = semAcento(l[iM] || "");
     const v = m.startsWith("e evento") || m === "sim" ? "sim" : (m.startsWith("nao") ? "nao" : "");
@@ -161,21 +188,43 @@ function importar(texto) {
   avisar(`Importado: ${novas} marcações novas` + (trocadas ? `, ${trocadas} alteradas` : "") +
          (ignoradas ? `, ${ignoradas} linhas ignoradas` : "") + ".");
 }
-function exportar() {
-  const col = ["marcacao", "marcado_em", "uf", "municipio", "instagram", "postado_em", "nota", "classificacao_robo",
-               "palavras_chave", "datas_citadas", "link", "legenda"];
-  const csv = v => '"' + String(v ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ") + '"';
-  const linhas = Object.entries(marcas).map(([link, m]) => {
-    const e = typeof m === "string" ? (EVENTOS.find(x => x.link === link) || {}) : m;
-    const v = typeof m === "string" ? m : m.v;
-    return [v === "sim" ? "é evento" : "não é", m.quando || "", e.uf, e.municipio, e.instagram, e.data, e.nota,
-            e.provavel ? "provável" : "duvidoso", e.termos, e.datas, link, e.legenda].map(csv).join(";");
-  });
-  const blob = new Blob(["\ufeff" + [col.join(";"), ...linhas].join("\n")], { type: "text/csv;charset=utf-8" });
+function entregar(nome, conteudo, tipo, titulo) {
+  const arquivo = new File([conteudo], nome, { type: tipo });
+  const celular = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+  if (celular && navigator.canShare && navigator.canShare({ files: [arquivo] })) {
+    navigator.share({ files: [arquivo], title: titulo }).catch(() => {});
+    return;
+  }
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "marcacoes-eventos-" + new Date().toISOString().slice(0, 10) + ".csv";
+  a.href = URL.createObjectURL(arquivo);
+  a.download = nome;
   document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const hoje = () => new Date().toISOString().slice(0, 10);
+function registro(link, m) {
+  const e = typeof m === "string" ? (EVENTOS.find(x => x.link === link) || {}) : m;
+  return { link, marcacao: (typeof m === "string" ? m : m.v), marcado_em: m.quando || "", uf: e.uf || "",
+    municipio: e.municipio || "", instagram: e.instagram || "", postado_em: e.data || "", nota: e.nota ?? "",
+    classificacao_robo: e.provavel ? "provável" : "duvidoso", palavras_chave: e.termos || "", datas_citadas: e.datas || "",
+    legenda: e.legenda || "" };
+}
+function exportar() {
+  const dados = { formato: "marcacoes-eventos-prefeituras", versao: 1, exportado_em: new Date().toISOString(),
+    marcacoes: Object.entries(marcas).map(([link, m]) => registro(link, m)) };
+  entregar("marcacoes-eventos-" + hoje() + ".json", JSON.stringify(dados, null, 1), "application/json",
+           "Marcações de eventos");
+}
+function relatorioEventos() {
+  const csv = v => '"' + String(v ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ") + '"';
+  const regs = Object.entries(marcas).map(([link, m]) => registro(link, m)).filter(r => r.marcacao === "sim");
+  regs.sort((a, b) => (a.uf + a.municipio).localeCompare(b.uf + b.municipio, "pt-BR") || b.postado_em.localeCompare(a.postado_em));
+  const col = ["UF", "Município", "Instagram", "Postado em", "Datas citadas", "Link do post", "Legenda", "Marcado em"];
+  const linhas = regs.map(r => [r.uf, r.municipio, "@" + r.instagram, r.postado_em.split("-").reverse().join("/"),
+    r.datas_citadas, r.link, r.legenda, r.marcado_em].map(csv).join(";"));
+  entregar("eventos-confirmados-" + hoje() + ".csv", "\ufeff" + [col.join(";"), ...linhas].join("\n"),
+           "text/csv;charset=utf-8", "Eventos confirmados");
+  document.getElementById("menu-relatorio").open = false;
 }
 function desenhar() {
   const q = semAcento(val("busca").trim()), uf = val("uf"), nivel = val("nivel"), rev = val("rev");
@@ -197,6 +246,10 @@ function desenhar() {
   const bt = document.getElementById("exportar");
   bt.disabled = revisados === 0;
   bt.textContent = "⬇ Exportar marcações (" + revisados + ")";
+  const nSim = Object.values(marcas).filter(m => (typeof m === "string" ? m : m.v) === "sim").length;
+  const rel = document.getElementById("rel-eventos");
+  rel.disabled = nSim === 0;
+  rel.textContent = "Marcados como evento (.csv) — " + nSim;
   document.getElementById("contagem").textContent =
     itens.length + (itens.length === 1 ? " post" : " posts") + " · " + revisados + " revisados no total";
   document.getElementById("lista").innerHTML = itens.length ? itens.map(([e, i, m]) => `
@@ -222,6 +275,11 @@ function desenhar() {
 }
 ["busca", "uf", "dias", "nivel", "rev"].forEach(id => document.getElementById(id).addEventListener("input", desenhar));
 document.getElementById("exportar").addEventListener("click", exportar);
+document.getElementById("rel-eventos").addEventListener("click", relatorioEventos);
+document.addEventListener("click", ev => {
+  const menu = document.getElementById("menu-relatorio");
+  if (menu.open && !menu.contains(ev.target)) menu.open = false;
+});
 document.getElementById("importar").addEventListener("click", () => document.getElementById("arquivo").click());
 document.getElementById("arquivo").addEventListener("change", ev => {
   const f = ev.target.files[0];
