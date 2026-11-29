@@ -159,8 +159,107 @@ def ler_perfis():
 
 
 # ---------------------------------------------------------------- planilha
-COLUNAS = ["UF", "Município", "Instagram", "Publicado em", "Evento (IA)", "Datas citadas", "Local (IA)",
+COLUNAS = ["UF", "Município", "Instagram", "Publicado em", "Quando", "Evento (IA)", "Datas citadas", "Local (IA)",
            "Tipo (IA)", "Atrações (IA)", "Palavras-chave", "Nota", "Link do post", "Legenda"]
+
+
+# ---------------------------------------------------------------- quando o evento acontece
+SEM_DATA_DIAS = int(os.getenv("SEM_DATA_DIAS", "1"))  # post sem data nenhuma fica no site por X dias
+FUSO_LOCAL = timezone(timedelta(hours=-3))
+NUM_MES = {"janeiro": 1, "fevereiro": 2, "marco": 3, "março": 3, "abril": 4, "maio": 5, "junho": 6, "julho": 7,
+           "agosto": 8, "setembro": 9, "outubro": 10, "novembro": 11, "dezembro": 12}
+DIAS_SEM = {"segunda": 0, "terca": 1, "terça": 1, "quarta": 2, "quinta": 3, "sexta": 4, "sabado": 5, "sábado": 5,
+            "domingo": 6}
+_SEP = r"\s*(?:,|e|a|à|ao|at[ée]|-|–)\s*"
+RX_EXTENSO = re.compile(rf"((?:\d{{1,2}}(?:º|°)?{_SEP})*\d{{1,2}})(?:º|°)?\s+de\s+({MESES})(?:\s+de\s+(\d{{4}}))?", re.I)
+RX_FAIXA_BARRA = re.compile(r"\b(\d{1,2})\s*(?:a|à|e|-|–|até)\s*(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b", re.I)
+RX_BARRA = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?(?![\d/])")
+RX_DIA_SOLTO = re.compile(r"\bdias?\s+(\d{1,2})\b(?!\s*(?:de\s|/|º|°|\d))", re.I)
+RX_SEMANA = re.compile(r"\b(?:neste|nesta|pr[óo]ximo|pr[óo]xima|este|esta)\s+(segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado|domingo)", re.I)
+
+
+def _data(ano, mes, dia, base):
+    """Monta a data; sem ano explícito, usa o ano do post (ou o seguinte, se ficaria bem antes do post)."""
+    from datetime import date
+    try:
+        if ano:
+            ano = int(ano)
+            ano = ano + 2000 if ano < 100 else ano
+            return date(ano, mes, dia)
+        d = date(base.year, mes, dia)
+        if d < base - timedelta(days=60):
+            seguinte = date(base.year + 1, mes, dia)
+            if (seguinte - base).days <= 183:  # só vira o ano para datas próximas (dez/jan/fev...)
+                d = seguinte
+        return d
+    except ValueError:
+        return None
+
+
+def datas_do_evento(legenda, ts_post):
+    """Datas (objetos date) que a legenda cita para o evento, relativas à data do post."""
+    from datetime import date
+    try:
+        base = datetime.fromisoformat(ts_post.replace("+0000", "+00:00")).astimezone(FUSO_LOCAL).date()
+    except (ValueError, AttributeError):
+        return []
+    texto = legenda or ""
+    datas = []
+    for m in RX_EXTENSO.finditer(texto):
+        mes = NUM_MES.get(m.group(2).lower())
+        for dia in re.findall(r"\d{1,2}", m.group(1)):
+            d = _data(m.group(3), mes, int(dia), base)
+            if d: datas.append(d)
+    for m in RX_FAIXA_BARRA.finditer(texto):
+        for dia in (m.group(1), m.group(2)):
+            if 1 <= int(m.group(3)) <= 12:
+                d = _data(m.group(4), int(m.group(3)), int(dia), base)
+                if d: datas.append(d)
+    for m in RX_BARRA.finditer(texto):
+        if 1 <= int(m.group(2)) <= 12:
+            d = _data(m.group(3), int(m.group(2)), int(m.group(1)), base)
+            if d: datas.append(d)
+    baixo = texto.lower()
+    if not datas:
+        for m in RX_DIA_SOLTO.finditer(texto):  # "dia 29" sem mês: este mês, ou o próximo se já passou
+            dia = int(m.group(1))
+            if 1 <= dia <= 31:
+                mes, ano = (base.month, base.year) if dia >= base.day else (base.month % 12 + 1, base.year + (base.month == 12))
+                try: datas.append(date(ano, mes, dia))
+                except ValueError: pass
+        if re.search(r"\bhoje\b|nesta noite|logo mais|logo [àa] noite", baixo): datas.append(base)
+        if re.search(r"\bamanh[ãa]\b", baixo): datas.append(base + timedelta(days=1))
+        for m in RX_SEMANA.finditer(baixo):
+            alvo = DIAS_SEM.get(m.group(1).replace("ç", "c").replace("á", "a"))
+            if alvo is not None:
+                datas.append(base + timedelta(days=(alvo - base.weekday()) % 7))
+    return sorted(set(datas))
+
+
+def situacao_evento(legenda, ts_post, hoje=None):
+    """('futuro'|'passado'|'sem_data', primeira_data, ultima_data)"""
+    hoje = hoje or datetime.now(FUSO_LOCAL).date()
+    datas = datas_do_evento(legenda, ts_post)
+    if not datas:
+        try:
+            postado = datetime.fromisoformat(ts_post.replace("+0000", "+00:00")).astimezone(FUSO_LOCAL).date()
+        except (ValueError, AttributeError):
+            return "passado", None, None
+        return ("sem_data" if (hoje - postado).days <= SEM_DATA_DIAS else "passado"), None, None
+    futuras = [d for d in datas if d >= hoje]
+    if not futuras:
+        return "passado", datas[0], datas[-1]
+    return "futuro", futuras[0], datas[-1]
+
+
+def texto_quando(ini, fim):
+    if not ini:
+        return ""
+    if fim and fim != ini:
+        if ini.month == fim.month:
+            return f"{ini.day:02d} a {fim.day:02d}/{fim.month:02d}"
+        return f"{ini.day:02d}/{ini.month:02d} a {fim.day:02d}/{fim.month:02d}"
+    return f"{ini.day:02d}/{ini.month:02d}"
 
 
 def reavaliar(db):
@@ -183,9 +282,14 @@ def montar_saida(db):
         if ia is not None and ia.get("anuncia_evento") is False:
             continue
         ia = ia or {}
-        linhas.append([uf, mun, "@" + ig, ts[:10], ia.get("nome", ""), ia.get("datas") or datas,
-                       ia.get("local", ""), ia.get("tipo", ""), ia.get("atracoes", ""), termos, nota,
-                       link, (leg or "")[:1500]])
+        sit, ini, fim = situacao_evento(leg, ts)
+        if sit == "passado":
+            continue  # evento que já aconteceu não interessa mais
+        linhas.append([uf, mun, "@" + ig, ts[:10], texto_quando(ini, fim) or "sem data", ia.get("nome", ""),
+                       ia.get("datas") or datas, ia.get("local", ""), ia.get("tipo", ""), ia.get("atracoes", ""),
+                       termos, nota, link, (leg or "")[:1500], ini.isoformat() if ini else "9999"])
+    linhas.sort(key=lambda l: (l[-1], l[1]))  # o que acontece primeiro vem primeiro; sem data no fim
+    linhas = [l[:-1] for l in linhas]
 
     try:
         import site_publico
@@ -196,11 +300,15 @@ def montar_saida(db):
             ia = json.loads(ia) if ia else {}
             if ia.get("anuncia_evento") is False:
                 continue
-            posts_site.append({
+            sit, ini, fim = situacao_evento(leg, ts)
+            if sit == "passado":
+                continue
+            posts_site.append({"quando": texto_quando(ini, fim), "ordem": ini.isoformat() if ini else "9999",
                 "uf": uf, "municipio": mun, "instagram": ig, "data": ts[:10], "evento": ia.get("nome", ""),
                 "datas": ia.get("datas") or datas, "local": ia.get("local", ""), "atracoes": ia.get("atracoes", ""),
                 "termos": termos, "link": link, "legenda": (leg or "")[:1500],
                 "provavel": nota >= NOTA_MINIMA, "nota": nota})
+        posts_site.sort(key=lambda p: (p["ordem"], p["municipio"]))
         site_publico.gerar(posts_site)
     except Exception as e:  # o site é um extra: se falhar, a planilha sai do mesmo jeito
         print(f"Página pública não foi gerada: {e}")
@@ -224,22 +332,23 @@ def montar_saida(db):
     ws.append(COLUNAS)
     for l in linhas:
         ws.append(l)
-    larguras = [5, 22, 28, 12, 30, 22, 22, 18, 28, 30, 6, 45, 90]
+    larguras = [5, 22, 28, 12, 14, 30, 22, 22, 18, 28, 30, 6, 45, 90]
     for i, larg in enumerate(larguras, 1):
         ws.column_dimensions[get_column_letter(i)].width = larg
     for c in ws[1]:
         c.font = Font(bold=True, color="FFFFFF")
         c.fill = PatternFill("solid", fgColor="1F4E78")
     for linha in ws.iter_rows(min_row=2):
-        linha[11].hyperlink = linha[11].value
-        linha[11].font = Font(color="0563C1", underline="single")
-        linha[12].alignment = Alignment(wrap_text=True, vertical="top")
+        linha[12].hyperlink = linha[12].value
+        linha[12].font = Font(color="0563C1", underline="single")
+        linha[13].alignment = Alignment(wrap_text=True, vertical="top")
     ws.freeze_panes = "A2"
     ws.auto_filter.ref = ws.dimensions
 
     info = wb.create_sheet("Sobre")
     info.append(["Atualizado em", datetime.now().strftime("%d/%m/%Y %H:%M")])
-    info.append(["Janela", f"posts dos últimos {DIAS_JANELA} dias"])
+    info.append(["Janela", f"posts dos últimos {DIAS_JANELA} dias; eventos que já passaram ficam de fora "
+                           f"(sem data citada: some {SEM_DATA_DIAS} dias depois do post)"])
     info.append(["Filtro", f"nota mínima {NOTA_MINIMA}" + (" + leitura por IA" if ANTHROPIC_API_KEY else "")])
     wb.save("eventos.xlsx")
     return len(linhas)

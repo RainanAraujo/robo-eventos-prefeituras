@@ -83,6 +83,7 @@ PAGINA = r"""<!DOCTYPE html>
   .selo.duv { color:var(--duv); background:#fff6d6; } .selo.sim { color:var(--sim); background:#e3f5e9; } .selo.nao { color:var(--nao); background:#fde8e6; }
   .quando { color:var(--suave); font-size:13px; margin-left:auto; }
   .evento { margin:6px 0 2px; font-weight:600; }
+  .datas.sem { background:#f1f2f4; color:var(--suave); font-weight:500; }
   .datas { display:inline-block; background:#eef4fb; color:var(--marca); border-radius:6px; padding:1px 8px; font-size:13px; font-weight:600; margin:4px 0; }
   .tags { margin:4px 0; } .tag { display:inline-block; font-size:12px; color:var(--suave); border:1px solid var(--linha); border-radius:999px; padding:0 8px; margin:2px 4px 0 0; }
   .legenda { color:#333; white-space:pre-line; margin:8px 0 6px; font-size:14px; max-height:7.5em; overflow:hidden; }
@@ -119,7 +120,7 @@ PAGINA = r"""<!DOCTYPE html>
     </details>
     <button id="nuvem" class="nuvem" type="button" title="Sincronização: toque para sincronizar agora" aria-label="Sincronizar">☁</button>
   </div>
-  <p class="sub"><span class="desc">Posts do Instagram das prefeituras que parecem anunciar eventos · </span>atualizado em __ATUALIZADO__</p>
+  <p class="sub"><span class="desc">Eventos anunciados no Instagram das prefeituras que ainda vão acontecer · </span>atualizado em __ATUALIZADO__</p>
   <input id="busca" type="search" placeholder="Buscar cidade, evento, atração…">
   <div class="filtros">
     <select id="uf" aria-label="Estado"><option value="">MA e PI</option><option>MA</option><option>PI</option></select>
@@ -247,7 +248,9 @@ function entregar(nome, conteudo, tipo, titulo) {
 }
 const hoje = () => new Date().toISOString().slice(0, 10);
 function registro(link, m) {
-  const e = typeof m === "string" ? (EVENTOS.find(x => x.link === link) || {}) : m;
+  const atual = EVENTOS.find(x => x.link === link) || {};
+  const e = typeof m === "string" ? atual
+    : { ...atual, ...Object.fromEntries(Object.entries(m).filter(([, v]) => v !== undefined && v !== "")) };
   return { link, marcacao: (typeof m === "string" ? m : m.v), marcado_em: m.quando || "", uf: e.uf || "",
     municipio: e.municipio || "", instagram: e.instagram || "", postado_em: e.data || "", nota: e.nota ?? "",
     classificacao_robo: e.provavel ? "provável" : "duvidoso", palavras_chave: e.termos || "", datas_citadas: e.datas || "",
@@ -255,10 +258,13 @@ function registro(link, m) {
 }
 function relatorioEventos() {
   const csv = v => '"' + String(v ?? "").replace(/"/g, '""').replace(/\r?\n/g, " ") + '"';
-  const regs = ativas().map(([link, m]) => registro(link, m)).filter(r => r.marcacao === "sim");
-  regs.sort((a, b) => (a.uf + a.municipio).localeCompare(b.uf + b.municipio, "pt-BR") || b.postado_em.localeCompare(a.postado_em));
-  const col = ["UF", "Município", "Instagram", "Postado em", "Datas citadas", "Link do post", "Legenda", "Marcado em"];
-  const linhas = regs.map(r => [r.uf, r.municipio, "@" + r.instagram, r.postado_em.split("-").reverse().join("/"),
+  const atuais = new Map(EVENTOS.map(e => [e.link, e]));
+  const regs = ativas().filter(([link]) => atuais.has(link))  // evento que já passou não entra
+    .map(([link, m]) => ({ ...registro(link, m), quando: atuais.get(link).quando || "sem data", ordem: atuais.get(link).ordem || "9999" }))
+    .filter(r => r.marcacao === "sim");
+  regs.sort((a, b) => a.ordem.localeCompare(b.ordem) || a.municipio.localeCompare(b.municipio, "pt-BR"));
+  const col = ["Quando", "UF", "Município", "Instagram", "Postado em", "Datas citadas", "Link do post", "Legenda", "Marcado em"];
+  const linhas = regs.map(r => [r.quando, r.uf, r.municipio, "@" + r.instagram, r.postado_em.split("-").reverse().join("/"),
     r.datas_citadas, r.link, r.legenda, r.marcado_em].map(csv).join(";"));
   entregar("eventos-confirmados-" + hoje() + ".csv", "\ufeff" + [col.join(";"), ...linhas].join("\n"),
            "text/csv;charset=utf-8", "Eventos confirmados");
@@ -281,7 +287,8 @@ function desenhar() {
     itens.push([e, i, m]);
   });
   const revisados = ativas().length;
-  const nSim = ativas().filter(([, m]) => m.v === "sim").length;
+  const links = new Set(EVENTOS.map(e => e.link));
+  const nSim = ativas().filter(([l, m]) => m.v === "sim" && links.has(l)).length;
   const rel = document.getElementById("rel-eventos");
   rel.disabled = nSim === 0;
   rel.textContent = "Marcados como evento (.csv) — " + nSim;
@@ -293,7 +300,7 @@ function desenhar() {
         ${m === "sim" ? '<span class="selo sim">é evento</span>' : m === "nao" ? '<span class="selo nao">não é evento</span>' : (!e.provavel ? '<span class="selo duv">duvidoso</span>' : "")}
         <span class="quando">postado em ${fmt(e.data)} · @${esc(e.instagram)}</span></div>
       ${e.evento ? `<div class="evento">${esc(e.evento)}</div>` : ""}
-      ${e.datas ? `<span class="datas">${esc(e.datas)}</span>` : ""}
+      <span class="datas ${e.quando ? "" : "sem"}">📅 ${e.quando ? esc(e.quando) : "sem data"}</span>
       ${e.local ? `<div>📍 ${esc(e.local)}</div>` : ""}
       ${e.atracoes ? `<div>🎤 ${esc(e.atracoes)}</div>` : ""}
       ${e.termos ? `<div class="tags">${e.termos.split(", ").map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
