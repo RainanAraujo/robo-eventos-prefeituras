@@ -164,7 +164,7 @@ COLUNAS = ["UF", "Município", "Instagram", "Publicado em", "Quando", "Evento (I
 
 
 # ---------------------------------------------------------------- quando o evento acontece
-SEM_DATA_DIAS = int(os.getenv("SEM_DATA_DIAS", "1"))  # post sem data nenhuma fica no site por X dias
+SEM_DATA_DIAS = int(os.getenv("SEM_DATA_DIAS", "7"))  # post sem data nenhuma fica no site por X dias
 FUSO_LOCAL = timezone(timedelta(hours=-3))
 NUM_MES = {"janeiro": 1, "fevereiro": 2, "marco": 3, "março": 3, "abril": 4, "maio": 5, "junho": 6, "julho": 7,
            "agosto": 8, "setembro": 9, "outubro": 10, "novembro": 11, "dezembro": 12}
