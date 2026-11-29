@@ -1,6 +1,6 @@
 """Gera docs/index.html: página pública com os eventos encontrados (publicada pelo GitHub Pages).
 
-Quem usa a página pode marcar cada post como "é evento" ou "não é". As marcações ficam salvas
+Quem usa a página pode marcar cada post como "relevante" ou "irrelevante". As marcações ficam salvas
 só no navegador da pessoa (localStorage); nada é enviado para lugar nenhum.
 """
 import html
@@ -115,7 +115,7 @@ PAGINA = r"""<!DOCTYPE html>
     <details class="menu" id="menu-relatorio">
       <summary>📄 Relatório ▾</summary>
       <div class="itens">
-        <button id="rel-eventos" type="button">Marcados como evento (.csv)</button>
+        <button id="rel-eventos" type="button">Marcados como relevantes (.csv)</button>
       </div>
     </details>
     <button id="nuvem" class="nuvem" type="button" title="Sincronização: toque para sincronizar agora" aria-label="Sincronizar">☁</button>
@@ -126,7 +126,7 @@ PAGINA = r"""<!DOCTYPE html>
     <select id="uf" aria-label="Estado"><option value="">MA e PI</option><option>MA</option><option>PI</option></select>
     <select id="dias" aria-label="Período do post"><option value="7">7 dias</option><option value="15">15 dias</option><option value="30" selected>30 dias</option></select>
     <select id="nivel" aria-label="Classificação"><option value="prov">Prováveis</option><option value="todos">Prováveis + duvidosos</option><option value="duv">Só duvidosos</option></select>
-    <select id="rev" aria-label="Revisão"><option value="padrao">Ocultar "não é"</option><option value="pendentes">Não revisados</option><option value="sim">Só "é evento"</option><option value="nao">Só "não é"</option><option value="tudo">Todos</option></select>
+    <select id="rev" aria-label="Revisão"><option value="padrao">Ocultar irrelevantes</option><option value="pendentes">Não revisados</option><option value="sim">Só relevantes</option><option value="nao">Só irrelevantes</option><option value="tudo">Todos</option></select>
   </div>
 </div></header>
 <div id="espaco-cabecalho"></div>
@@ -266,8 +266,8 @@ function relatorioEventos() {
   const col = ["Quando", "UF", "Município", "Instagram", "Postado em", "Datas citadas", "Link do post", "Legenda", "Marcado em"];
   const linhas = regs.map(r => [r.quando, r.uf, r.municipio, "@" + r.instagram, r.postado_em.split("-").reverse().join("/"),
     r.datas_citadas, r.link, r.legenda, r.marcado_em].map(csv).join(";"));
-  entregar("eventos-confirmados-" + hoje() + ".csv", "\ufeff" + [col.join(";"), ...linhas].join("\n"),
-           "text/csv;charset=utf-8", "Eventos confirmados");
+  entregar("eventos-relevantes-" + hoje() + ".csv", "\ufeff" + [col.join(";"), ...linhas].join("\n"),
+           "text/csv;charset=utf-8", "Eventos relevantes");
   document.getElementById("menu-relatorio").open = false;
 }
 function desenhar() {
@@ -291,13 +291,13 @@ function desenhar() {
   const nSim = ativas().filter(([l, m]) => m.v === "sim" && links.has(l)).length;
   const rel = document.getElementById("rel-eventos");
   rel.disabled = nSim === 0;
-  rel.textContent = "Marcados como evento (.csv) — " + nSim;
+  rel.textContent = "Marcados como relevantes (.csv) — " + nSim;
   document.getElementById("contagem").textContent =
     itens.length + (itens.length === 1 ? " post" : " posts") + " · " + revisados + " revisados no total";
   document.getElementById("lista").innerHTML = itens.length ? itens.map(([e, i, m]) => `
     <article class="card ${m || ""}">
       <div class="topo"><span class="uf ${esc(e.uf)}">${esc(e.uf)}</span><span class="cidade">${esc(e.municipio)}</span>
-        ${m === "sim" ? '<span class="selo sim">é evento</span>' : m === "nao" ? '<span class="selo nao">não é evento</span>' : (!e.provavel ? '<span class="selo duv">duvidoso</span>' : "")}
+        ${m === "sim" ? '<span class="selo sim">relevante</span>' : m === "nao" ? '<span class="selo nao">irrelevante</span>' : (!e.provavel ? '<span class="selo duv">duvidoso</span>' : "")}
         <span class="quando">postado em ${fmt(e.data)} · @${esc(e.instagram)}</span></div>
       ${e.evento ? `<div class="evento">${esc(e.evento)}</div>` : ""}
       <span class="datas ${e.quando ? "" : "sem"}">📅 ${e.quando ? esc(e.quando) : "sem data"}</span>
@@ -309,8 +309,8 @@ function desenhar() {
         <button class="link" onclick="this.closest('.card').querySelector('.legenda').classList.toggle('aberta')">ver legenda inteira</button>
         <a class="link" href="${esc(e.link)}" target="_blank" rel="noopener">abrir no Instagram ↗</a>
         <span class="marcar">
-          <button class="bsim ${m === "sim" ? "on" : ""}" onclick="marcar(${i}, 'sim')">✓ É evento</button>
-          <button class="bnao ${m === "nao" ? "on" : ""}" onclick="marcar(${i}, 'nao')">✕ Não é</button>
+          <button class="bsim ${m === "sim" ? "on" : ""}" onclick="marcar(${i}, 'sim')">✓ Relevante</button>
+          <button class="bnao ${m === "nao" ? "on" : ""}" onclick="marcar(${i}, 'nao')">✕ Irrelevante</button>
         </span>
       </div>
     </article>`).join("") : '<p class="vazio">Nenhum post com esses filtros.</p>';
