@@ -246,7 +246,7 @@ def situacao_evento(legenda, ts_post, hoje=None):
         except (ValueError, AttributeError):
             return "passado", None, None
         return ("sem_data" if (hoje - postado).days <= SEM_DATA_DIAS else "passado"), None, None
-    futuras = [d for d in datas if d >= hoje]
+    futuras = [d for d in datas if d > hoje]  # evento de hoje também sai: não dá mais tempo de vender
     if not futuras:
         return "passado", datas[0], datas[-1]
     return "futuro", futuras[0], datas[-1]
