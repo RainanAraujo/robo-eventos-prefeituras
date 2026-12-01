@@ -172,7 +172,7 @@ DIAS_SEM = {"segunda": 0, "terca": 1, "terça": 1, "quarta": 2, "quinta": 3, "se
             "domingo": 6}
 _SEP = r"\s*(?:,|e|a|à|ao|at[ée]|-|–)\s*"
 RX_EXTENSO = re.compile(rf"((?:\d{{1,2}}(?:º|°)?{_SEP})*\d{{1,2}})(?:º|°)?\s+de\s+({MESES})(?:\s+de\s+(\d{{4}}))?", re.I)
-RX_FAIXA_BARRA = re.compile(r"\b(\d{1,2})\s*(?:a|à|e|-|–|até)\s*(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b", re.I)
+RX_FAIXA_BARRA = re.compile(r"(?<![\d/])(\d{1,2})\s*(?:a|à|e|-|–|até)\s*(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b", re.I)
 RX_BARRA = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?(?![\d/])")
 RX_DIA_SOLTO = re.compile(r"\bdias?\s+(\d{1,2})\b(?!\s*(?:de\s|/|º|°|\d))", re.I)
 RX_SEMANA = re.compile(r"\b(?:neste|nesta|pr[óo]ximo|pr[óo]xima|este|esta)\s+(segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado|domingo)", re.I)
